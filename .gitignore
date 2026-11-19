@@ -1,0 +1,20 @@
+# Secrets
+.env
+*.env
+!.env.example
+
+# Data runtime & backup (bisa berisi data sensitif)
+backups/*
+!backups/.gitkeep
+local-files/*
+!local-files/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Salinan secret lokal
+secrets/
