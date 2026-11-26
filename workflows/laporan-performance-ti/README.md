@@ -6,11 +6,11 @@ Membaca export BMC Remedy (.xlsx) lalu menghasilkan laporan Word dengan susunan
 ## Cara pakai
 
 **Lewat form (disarankan)** — buka `http://localhost:5678/form/laporan-performance-ti`,
-unggah satu atau beberapa file .xlsx, klik *Buat Laporan*. File Word langsung terunduh
+unggah satu atau beberapa file .xlsx, klik _Buat Laporan_. File Word langsung terunduh
 dan salinannya disimpan di `local-files/laporan-ti/output/`.
 
 **Lewat editor** — taruh file di `local-files/laporan-ti/input/`, buka workflow di editor,
-klik *Execute workflow* pada node **Jalankan Manual**. Hasil ada di `local-files/laporan-ti/output/`.
+klik _Execute workflow_ pada node **Jalankan Manual**. Hasil ada di `local-files/laporan-ti/output/`.
 
 **Otomatis setiap bulan** — node **Jadwal Bulanan** berjalan tanggal 1 pukul 06:00 WIB
 (workflow harus aktif/published). Node ini membaca semua .xlsx di `local-files/laporan-ti/input/`
@@ -21,7 +21,7 @@ sebelumnya untuk tabel 3 bulan. Jika bulan laporan tidak punya tiket (export bel
 eksekusi gagal dengan pesan yang jelas dan tidak menghasilkan laporan kosong. Hasil disimpan
 sebagai `Laporan_Performance_Layanan_TI_<Bulan>_<Tahun>.docx` di folder output, satu file per bulan.
 
-Periode laporan dari form/manual = bulan terbaru pada data, atau isi kolom *Periode (YYYY-MM)* di form.
+Periode laporan dari form/manual = bulan terbaru pada data, atau isi kolom _Periode (YYYY-MM)_ di form.
 Setelah Word dibuka, tekan **Yes** saat diminta memperbarui field agar Daftar Isi terisi.
 
 ## Format input yang dikenali
@@ -29,15 +29,15 @@ Setelah Word dibuka, tekan **Yes** saat diminta memperbarui field agar Daftar Is
 Workflow memeriksa semua sheet di semua file dan mengenali tipenya dari header
 (boleh ada baris judul di atas header):
 
-| Header berisi   | Dipakai sebagai              |
-|-----------------|------------------------------|
-| `No. Incident`  | Data incident                |
-| `Work Order ID` | Data service request (WO)    |
+| Header berisi   | Dipakai sebagai           |
+| --------------- | ------------------------- |
+| `No. Incident`  | Data incident             |
+| `Work Order ID` | Data service request (WO) |
 
 Kolom yang dipakai: `Year`, `Month`, `Submit Date`, `Status`, `Priority`, `Summary`,
 `Penyebab`, `Perbaikan`, `Pencegahan`, `OpCat 1/2/3`, `ProCat 2`, `Aplikasi`,
-`SLM Status`, `Resolved Date`, `Site Group`, `Detail Note` (hanya baris *Sec. Event*,
-*Log Source*, *Threat Category*). Tiket ganda antar-file (nomor tiket sama) dihitung sekali.
+`SLM Status`, `Resolved Date`, `Site Group`, `Detail Note` (hanya baris _Sec. Event_,
+_Log Source_, _Threat Category_). Tiket ganda antar-file (nomor tiket sama) dihitung sekali.
 Hanya baris sheet (data asli) yang dihitung. Pivot table / pivot cache diabaikan, walaupun
 pivot cache memuat lebih banyak baris (mis. `report incident.xlsx`: 2 baris di sheet).
 
@@ -82,16 +82,16 @@ manual, ubah `sembunyikanTanpaData: false` di blok `CONFIG` pada `src/baca-excel
 [Baca Excel BMC] → [Bab 1] → [Bab 2] → [Bab 3] → [Bab 4] → [Bab 5] → [Rakit Word] → [Simpan] + [Unduh]
 ```
 
-| Node n8n                                      | File sumber                         | Isi                                                        |
-|-----------------------------------------------|-------------------------------------|------------------------------------------------------------|
-| Baca Excel BMC                                | `src/baca-excel.js`                 | Baca .xlsx, rapikan data, tentukan periode, `CONFIG`        |
-| Bab 1 - Executive Summary                     | `src/bab1-executive-summary.js`     | Gambaran umum, highlight, area perbaikan, rekomendasi      |
-| Bab 2 - IT Service Management Performance     | `src/bab2-itsm.js`                  | SLA, OLA, statistik tiket, trend SLA, problem, survey      |
-| Bab 3 - IT Operation & Security Performance   | `src/bab3-operation-security.js`    | SLA operasional, tren, top gangguan, DC, network, aset     |
-| Bab 4 - Data Dukung                           | `src/bab4-data-dukung.js`           | Tabel pendukung SLA, SOC, incident DC/aplikasi, database   |
-| Bab 5 - Data Lampiran                         | `src/bab5-lampiran.js`              | Facility, VM, SOC (lokasi, event, log source), aset, lisensi |
-| Rakit Word                                    | `src/rakit-word.js`                 | Gambar grafik, susun .docx (cover, daftar isi, bab)        |
-| *(disisipkan ke setiap node Bab)*             | `src/lib/helpers.js`                | Data & periode, hitung SLA/top-N, format angka, pembuat blok |
+| Node n8n                                    | File sumber                      | Isi                                                          |
+| ------------------------------------------- | -------------------------------- | ------------------------------------------------------------ |
+| Baca Excel BMC                              | `src/baca-excel.js`              | Baca .xlsx, rapikan data, tentukan periode, `CONFIG`         |
+| Bab 1 - Executive Summary                   | `src/bab1-executive-summary.js`  | Gambaran umum, highlight, area perbaikan, rekomendasi        |
+| Bab 2 - IT Service Management Performance   | `src/bab2-itsm.js`               | SLA, OLA, statistik tiket, trend SLA, problem, survey        |
+| Bab 3 - IT Operation & Security Performance | `src/bab3-operation-security.js` | SLA operasional, tren, top gangguan, DC, network, aset       |
+| Bab 4 - Data Dukung                         | `src/bab4-data-dukung.js`        | Tabel pendukung SLA, SOC, incident DC/aplikasi, database     |
+| Bab 5 - Data Lampiran                       | `src/bab5-lampiran.js`           | Facility, VM, SOC (lokasi, event, log source), aset, lisensi |
+| Rakit Word                                  | `src/rakit-word.js`              | Gambar grafik, susun .docx (cover, daftar isi, bab)          |
+| _(disisipkan ke setiap node Bab)_           | `src/lib/helpers.js`             | Data & periode, hitung SLA/top-N, format angka, pembuat blok |
 
 Node Bab tidak membuat Word secara langsung. Setiap node Bab menghasilkan daftar **blok**
 (`h1`, `para`, `table`, `image(chartBar(...))`, dan seterusnya) dalam JSON. **Rakit Word** lalu
@@ -99,6 +99,7 @@ menomori judul secara otomatis dan merender blok-blok itu. Jadi, untuk mengubah 
 cukup edit file bab tersebut.
 
 **Contoh — menambah sub-bab di Bab 3:** di `src/bab3-operation-security.js` tambahkan
+
 ```js
 h2('Judul Sub-bab Baru');
 para(`Pada bulan ${periode} terdapat **${fmtNum(incM.length)}** tiket.`);

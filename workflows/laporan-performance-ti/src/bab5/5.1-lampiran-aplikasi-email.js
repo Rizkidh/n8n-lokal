@@ -1,1 +1,3 @@
-h2('Lampiran Aplikasi (Email)'); placeholderChart('Email KAI'); kosong();
+h2('Lampiran Aplikasi (Email)');
+placeholderChart('Email KAI');
+kosong();

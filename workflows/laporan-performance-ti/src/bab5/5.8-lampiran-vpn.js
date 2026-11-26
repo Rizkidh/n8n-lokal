@@ -1,1 +1,3 @@
-h2('Lampiran VPN'); placeholderChart('VPN'); kosong();
+h2('Lampiran VPN');
+placeholderChart('VPN');
+kosong();

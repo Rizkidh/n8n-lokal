@@ -11,7 +11,9 @@ const { execFileSync } = require('child_process');
 const JSZip = require('jszip');
 const { jalankanRantai } = require('../tools/jalankan-rantai');
 
-let DIR; let XLSX; let KUNCI;
+let DIR;
+let XLSX;
+let KUNCI;
 
 // "2026-11   54   98   49   92,59%   91,84%" -> { '2026-11': { incOps, soc, wo, slaInc, slaSr } }
 function bacaKunci(teks) {
@@ -35,19 +37,28 @@ async function teksDocx(buf) {
 before(() => {
   DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'laporan-ti-tes-'));
   execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'buat-data-tes.js'), DIR], { stdio: 'ignore' });
-  XLSX = fs.readdirSync(DIR).filter((f) => f.endsWith('.xlsx')).map((f) => path.join(DIR, f));
+  XLSX = fs
+    .readdirSync(DIR)
+    .filter((f) => f.endsWith('.xlsx'))
+    .map((f) => path.join(DIR, f));
   KUNCI = bacaKunci(fs.readFileSync(path.join(DIR, 'KUNCI-JAWABAN.txt'), 'utf8'));
   assert.ok(Object.keys(KUNCI).length >= 12, 'KUNCI-JAWABAN.txt tidak terbaca');
 });
 
-after(() => { if (DIR) fs.rmSync(DIR, { recursive: true, force: true }); });
+after(() => {
+  if (DIR) fs.rmSync(DIR, { recursive: true, force: true });
+});
 
 // Cek kalimat ringkasan eksekutif (Bab 1) berisi angka yang sama dengan kunci jawaban.
 function cekAngka(teks, k) {
-  assert.ok(teks.includes(`SLA Service Request ${k.slaSr} dan SLA Incident ${k.slaInc}`),
-    `SLA tidak sesuai kunci (harus SR ${k.slaSr}, INC ${k.slaInc})`);
-  assert.ok(teks.includes(`${k.wo} tiket Service Request dan ${k.incOps} tiket Incident`),
-    `Jumlah tiket tidak sesuai kunci (harus ${k.wo} SR, ${k.incOps} INC)`);
+  assert.ok(
+    teks.includes(`SLA Service Request ${k.slaSr} dan SLA Incident ${k.slaInc}`),
+    `SLA tidak sesuai kunci (harus SR ${k.slaSr}, INC ${k.slaInc})`,
+  );
+  assert.ok(
+    teks.includes(`${k.wo} tiket Service Request dan ${k.incOps} tiket Incident`),
+    `Jumlah tiket tidak sesuai kunci (harus ${k.wo} SR, ${k.incOps} INC)`,
+  );
   assert.ok(teks.includes(`${k.soc} event keamanan SOC`), `Jumlah event SOC harus ${k.soc}`);
 }
 
@@ -93,7 +104,11 @@ test('workflow tidak memanggil layanan luar (data tetap di server)', () => {
   for (const n of wf.nodes) {
     assert.ok(!terlarang.includes(n.type), `Node "${n.name}" (${n.type}) mengirim/menerima data dari luar`);
     if (n.type === 'n8n-nodes-base.code') {
-      assert.doesNotMatch(n.parameters.jsCode, /\bfetch\s*\(|require\(\s*['"](https?|net|axios)['"]\)/, `Node "${n.name}" melakukan panggilan jaringan`);
+      assert.doesNotMatch(
+        n.parameters.jsCode,
+        /\bfetch\s*\(|require\(\s*['"](https?|net|axios)['"]\)/,
+        `Node "${n.name}" melakukan panggilan jaringan`,
+      );
     }
   }
 });

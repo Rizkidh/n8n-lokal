@@ -16,22 +16,39 @@ const D = $('Baca Excel BMC').first().json;
 const CONFIG = D.config;
 const { PY, PM } = D.meta;
 
-const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const BULAN = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
 const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 const str = (v) => (v === null || v === undefined ? '' : String(v)).trim();
 const keDate = (v) => (v ? new Date(v) : null);
 // Tanggal dikirim antar-node sebagai teks ISO; ubah kembali ke Date.
-const pulihkanTanggal = (rows) => rows.map((r) => {
-  const o = { ...r };
-  for (const k of Object.keys(o)) if (/date/i.test(k)) o[k] = keDate(o[k]);
-  return o;
-});
+const pulihkanTanggal = (rows) =>
+  rows.map((r) => {
+    const o = { ...r };
+    for (const k of Object.keys(o)) if (/date/i.test(k)) o[k] = keDate(o[k]);
+    return o;
+  });
 const incOps = pulihkanTanggal(D.incOps); // incident operasional (tanpa event SOC)
-const socAll = D.soc;                      // event SOC
-const woAll = pulihkanTanggal(D.wo);       // work order / service request
+const socAll = D.soc; // event SOC
+const woAll = pulihkanTanggal(D.wo); // work order / service request
 
-const geser = (y, m, d) => { const k = y * 12 + (m - 1) + d; return { y: Math.floor(k / 12), m: (k % 12) + 1 }; };
+const geser = (y, m, d) => {
+  const k = y * 12 + (m - 1) + d;
+  return { y: Math.floor(k / 12), m: (k % 12) + 1 };
+};
 const PREV = geser(PY, PM, -1);
 const periode = `${BULAN[PM - 1]} ${PY}`;
 const bulanIni = BULAN[PM - 1];
@@ -49,7 +66,10 @@ const socM = socAll.filter((r) => inMonth(r, { y: PY, m: PM }));
 // ---- 2. Fungsi hitung --------------------------------------------------------
 const durasiMenit = (a, b) => (a && b ? Math.max(0, Math.round((b - a) / 60000)) : null);
 const re = (pola) => new RegExp(pola, 'i');
-const normKey = (s) => str(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+const normKey = (s) =>
+  str(s)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
 
 // Status SLA satu baris: 'met' | 'missed'. Kolom sesuai CONFIG.kolomStatusSla
 // (hanya MeasurementStatus). Jika kosong/tidak ada -> Met.
@@ -60,8 +80,13 @@ const statusSla = (r) => {
   return re(CONFIG.polaMissed).test(v) ? 'missed' : 'met';
 };
 const slaOf = (rows) => {
-  let met = 0; let miss = 0;
-  rows.forEach((r) => { const s = statusSla(r); if (s === 'missed') miss++; else met++; });
+  let met = 0;
+  let miss = 0;
+  rows.forEach((r) => {
+    const s = statusSla(r);
+    if (s === 'missed') miss++;
+    else met++;
+  });
   return met + miss ? { pct: (met / (met + miss)) * 100, met, miss } : null;
 };
 
@@ -73,13 +98,15 @@ const slaOf = (rows) => {
 const socIds = new Set(socAll.map((r) => r._id));
 const lengkapi = (slaRows, tiket) => {
   const map = new Map(tiket.map((t) => [t._id, t]));
-  return pulihkanTanggal(slaRows).filter((r) => !socIds.has(r._id)).map((r) => {
-    const t = map.get(r._id);
-    if (!t) return r;
-    const o = { ...t, ...r };
-    for (const [k, v] of Object.entries(t)) if (o[k] === null || o[k] === undefined || o[k] === '') o[k] = v;
-    return o;
-  });
+  return pulihkanTanggal(slaRows)
+    .filter((r) => !socIds.has(r._id))
+    .map((r) => {
+      const t = map.get(r._id);
+      if (!t) return r;
+      const o = { ...t, ...r };
+      for (const [k, v] of Object.entries(t)) if (o[k] === null || o[k] === undefined || o[k] === '') o[k] = v;
+      return o;
+    });
 };
 const dedupSlaById = (rows) => {
   const byId = new Map();
@@ -88,7 +115,10 @@ const dedupSlaById = (rows) => {
     if (!id) return;
     const s = statusSla(r);
     const cur = byId.get(id);
-    if (!cur) { byId.set(id, { row: r, status: s }); return; }
+    if (!cur) {
+      byId.set(id, { row: r, status: s });
+      return;
+    }
     if (cur.status === 'met') return;
     if (s === 'met') byId.set(id, { row: r, status: s });
   });
@@ -114,7 +144,8 @@ const tierOf = (r) => {
 // SLA per unit (grup) untuk daftar tier tertentu
 const olaPerUnit = (rows, tiers) => {
   const pilih = rows.filter((r) => tiers.includes(tierOf(r)));
-  return countBy(pilih, grupOf).map((g) => ({ unit: g.label, sla: slaOf(pilih.filter((r) => normKey(grupOf(r)) === g.key)) }))
+  return countBy(pilih, grupOf)
+    .map((g) => ({ unit: g.label, sla: slaOf(pilih.filter((r) => normKey(grupOf(r)) === g.key)) }))
     .sort((a, b) => a.unit.localeCompare(b.unit));
 };
 
@@ -130,7 +161,8 @@ function countBy(rows, getter) {
     e.count++;
     e.labels[label] = (e.labels[label] || 0) + 1;
   });
-  return [...m.entries()].map(([key, e]) => ({ key, label: Object.entries(e.labels).sort((a, b) => b[1] - a[1])[0][0], count: e.count }))
+  return [...m.entries()]
+    .map(([key, e]) => ({ key, label: Object.entries(e.labels).sort((a, b) => b[1] - a[1])[0][0], count: e.count }))
     .sort((a, b) => b.count - a.count);
 }
 const countIn = (rows, getter, key) => rows.filter((r) => normKey(getter(r)) === key).length;
@@ -142,7 +174,18 @@ function tigaBulanTop(rowsAll, filterFn, getter, n = 5) {
   return {
     kategori: tigaBulan.map((p) => BULAN[p.m - 1]),
     // Bulan tanpa data sama sekali -> null (bukan 0) agar tidak menyesatkan
-    rows: top.map((t) => ({ label: t.label, values: tigaBulan.map((p) => (rowsAll.some((r) => inMonth(r, p)) ? countIn(rowsAll.filter((r) => inMonth(r, p) && filterFn(r)), getter, t.key) : null)) })),
+    rows: top.map((t) => ({
+      label: t.label,
+      values: tigaBulan.map((p) =>
+        rowsAll.some((r) => inMonth(r, p))
+          ? countIn(
+              rowsAll.filter((r) => inMonth(r, p) && filterFn(r)),
+              getter,
+              t.key,
+            )
+          : null,
+      ),
+    })),
     totalBulanIni: cur.length,
   };
 }
@@ -151,7 +194,10 @@ function tigaBulanTop(rowsAll, filterFn, getter, n = 5) {
 const isNetwork = (r) => /network/i.test(str(r['OpCat 1']));
 const isApp = (r) => /^gangguan aplikasi/i.test(str(r['OpCat 1'])) && !/sap/i.test(str(r['OpCat 1']));
 const isPusdalyan = (r) => /pusdalyan/i.test(str(r['OpCat 1']));
-const isEndUser = (r) => /perangkat/i.test(str(r['OpCat 1'])) && /kantor pusat/i.test(str(r['Site Group'])) && !/locotrack|pids|cctv/i.test(str(r['OpCat 3']));
+const isEndUser = (r) =>
+  /perangkat/i.test(str(r['OpCat 1'])) &&
+  /kantor pusat/i.test(str(r['Site Group'])) &&
+  !/locotrack|pids|cctv/i.test(str(r['OpCat 3']));
 const isLocotrack = (r) => /locotrack|gps/i.test(str(r['OpCat 3']));
 
 // Angka ringkasan yang dipakai beberapa bab
@@ -167,14 +213,25 @@ const S = {
   jmlINC: incM.length,
 };
 // OLA per tier bulan berjalan: { tier1|kp|daerah|tier3: { sr, inc } }
-const OLA = Object.fromEntries(['tier1', 'kp', 'daerah', 'tier3'].map((t) => [t, {
-  sr: slaOf(slaWoM.filter((r) => tierOf(r) === t)),
-  inc: slaOf(slaIncM.filter((r) => tierOf(r) === t)),
-}]));
+const OLA = Object.fromEntries(
+  ['tier1', 'kp', 'daerah', 'tier3'].map((t) => [
+    t,
+    {
+      sr: slaOf(slaWoM.filter((r) => tierOf(r) === t)),
+      inc: slaOf(slaIncM.filter((r) => tierOf(r) === t)),
+    },
+  ]),
+);
 const catINC = countBy(incM, (r) => r['OpCat 1']);
 const catSR = countBy(woM, (r) => r['OpCat 1']);
-const pending = { sr: woM.filter((r) => /pending/i.test(str(r.Status))).length, inc: incM.filter((r) => /pending/i.test(str(r.Status))).length };
-const slaPerKategori = (rows) => countBy(rows, (r) => r['OpCat 1']).map((c) => ({ label: c.label, sla: slaOf(rows.filter((r) => normKey(r['OpCat 1']) === c.key)) })).sort((a, b) => a.label.localeCompare(b.label));
+const pending = {
+  sr: woM.filter((r) => /pending/i.test(str(r.Status))).length,
+  inc: incM.filter((r) => /pending/i.test(str(r.Status))).length,
+};
+const slaPerKategori = (rows) =>
+  countBy(rows, (r) => r['OpCat 1'])
+    .map((c) => ({ label: c.label, sla: slaOf(rows.filter((r) => normKey(r['OpCat 1']) === c.key)) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 const slaKatSR = slaPerKategori(slaWoM);
 const slaKatINC = slaPerKategori(slaIncM);
 const socClosed = socM.filter((r) => /closed|resolved|completed/i.test(str(r.Status))).length;
@@ -184,7 +241,9 @@ const socClosed = socM.filter((r) => /closed|resolved|completed/i.test(str(r.Sta
 const waktuSelesai = (r) => r['Resolved Date'] || r['Closed Date'] || null;
 const teksTiket = (r) => [r.Summary, r['OpCat 3'], r.Penyebab].map(str).join(' | ');
 const layananDari = (r) => CONFIG.layananJaringan.find((l) => l.kataKunci.every((k) => re(k).test(teksTiket(r))));
-const insidenJaringan = incM.filter(isNetwork).map((r) => ({ r, layanan: layananDari(r), durasi: durasiMenit(r['Submit Date'], waktuSelesai(r)) }))
+const insidenJaringan = incM
+  .filter(isNetwork)
+  .map((r) => ({ r, layanan: layananDari(r), durasi: durasiMenit(r['Submit Date'], waktuSelesai(r)) }))
   .filter((x) => x.layanan);
 const slaLayanan = CONFIG.layananJaringan.map((l) => {
   const ins = insidenJaringan.filter((x) => x.layanan === l);
@@ -193,16 +252,20 @@ const slaLayanan = CONFIG.layananJaringan.map((l) => {
 });
 const rata = (arr) => (arr.length ? arr.reduce((a, x) => a + x.sla, 0) / arr.length : null);
 // Tanpa data incident bulan ini SLA jaringan tidak dihitung (bukan otomatis 100%).
-const SLA_JARINGAN = incM.length ? {
-  jaringan: rata(slaLayanan),
-  intranet: rata(slaLayanan.filter((l) => l.kelompok === 'Intranet')),
-  internet: rata(slaLayanan.filter((l) => l.kelompok === 'Internet')),
-} : { jaringan: null, intranet: null, internet: null };
+const SLA_JARINGAN = incM.length
+  ? {
+      jaringan: rata(slaLayanan),
+      intranet: rata(slaLayanan.filter((l) => l.kelompok === 'Intranet')),
+      internet: rata(slaLayanan.filter((l) => l.kelompok === 'Internet')),
+    }
+  : { jaringan: null, intranet: null, internet: null };
 
 // 3.1.2.2 SLA End Point Security = Total Aset Sentinel / Total Aset BMC × 100%
 const MANUAL = D.meta.manual || {};
-const slaEndPoint = MANUAL.asetSentinel !== null && MANUAL.asetSentinel !== undefined && MANUAL.asetBmc
-  ? Math.min(100, (MANUAL.asetSentinel / MANUAL.asetBmc) * 100) : null;
+const slaEndPoint =
+  MANUAL.asetSentinel !== null && MANUAL.asetSentinel !== undefined && MANUAL.asetBmc
+    ? Math.min(100, (MANUAL.asetSentinel / MANUAL.asetBmc) * 100)
+    : null;
 
 // 2.7 Problem (gabungan file Closed & Open): kolom dicari dari nama header
 const PROB = D.problem || [];
@@ -212,10 +275,19 @@ const probSelesai = (r) => /closed|completed|resolved|cancel/i.test(str(r[KOLOM_
 
 // ---- 3. Format angka ---------------------------------------------------------
 const fmtNum = (n) => (n === null || n === undefined || Number.isNaN(n) ? '-' : Math.round(n).toLocaleString('id-ID'));
-const fmtPct = (n, d = 2) => (n === null || n === undefined || Number.isNaN(n) ? '-' : n.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d }) + '%');
-const fmtDec = (n, d = 2) => (n === null || n === undefined ? '-' : n.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d }));
+const fmtPct = (n, d = 2) =>
+  n === null || n === undefined || Number.isNaN(n)
+    ? '-'
+    : n.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d }) + '%';
+const fmtDec = (n, d = 2) =>
+  n === null || n === undefined
+    ? '-'
+    : n.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 const pctOf = (a, b) => (b ? (a / b) * 100 : null);
-const fmtTgl = (d) => (d ? `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}` : '-');
+const fmtTgl = (d) =>
+  d
+    ? `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`
+    : '-';
 const potong = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const socSlaPct = socM.length ? pctOf(socClosed, socM.length) : null;
 
@@ -226,16 +298,21 @@ const BLOK = [];
 const h1 = (text) => BLOK.push({ t: 'h1', text });
 const h2 = (text) => BLOK.push({ t: 'h2', text });
 const h3 = (text) => BLOK.push({ t: 'h3', text });
-const para = (text) => BLOK.push({ t: 'p', text });                      // mendukung **tebal**
+const para = (text) => BLOK.push({ t: 'p', text }); // mendukung **tebal**
 const bullet = (text, level = 0) => BLOK.push({ t: 'bullet', text, level });
-const numbered = (text) => BLOK.push({ t: 'num', text });                 // daftar bernomor 1. 2. 3.
-const newList = () => BLOK.push({ t: 'numReset' });                       // mulai daftar bernomor baru
+const numbered = (text) => BLOK.push({ t: 'num', text }); // daftar bernomor 1. 2. 3.
+const newList = () => BLOK.push({ t: 'numReset' }); // mulai daftar bernomor baru
 const keterangan = (text = 'Keterangan:') => BLOK.push({ t: 'label', text });
 const kosong = (text = CONFIG.kosong) => BLOK.push({ t: 'kosong', text }); // teks abu-abu "Data belum tersedia."
 const pageBreak = () => BLOK.push({ t: 'pageBreak' });
-const sumberData = (text) => BLOK.push({ t: 'kosong', text: `Sumber data: ${text}` }); 
+const sumberData = (text) => BLOK.push({ t: 'kosong', text: `Sumber data: ${text}` });
 const table = (headers, rows, opts = {}) => BLOK.push({ t: 'table', headers, rows, opts });
-const tableKosong = (headers, labels, opts = {}) => table(headers, (labels.length ? labels : ['', '', '']).map((l) => [l, ...headers.slice(1).map(() => '')]), opts);
+const tableKosong = (headers, labels, opts = {}) =>
+  table(
+    headers,
+    (labels.length ? labels : ['', '', '']).map((l) => [l, ...headers.slice(1).map(() => '')]),
+    opts,
+  );
 const placeholderChart = (title) => BLOK.push({ t: 'placeholder', title });
 
 // Grafik: fungsi chart* hanya membuat spesifikasi; gambarnya dibuat di "Rakit Word".

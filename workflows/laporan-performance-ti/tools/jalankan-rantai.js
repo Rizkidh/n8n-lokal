@@ -28,7 +28,10 @@ async function jalankanRantai({ xlsx, triggerDate, form, log } = {}) {
   const next = (name) => wf.connections[name]?.main?.[0]?.[0]?.node;
 
   const chain = [];
-  for (let n = 'Baca Excel BMC'; n; n = next(n)) { chain.push(n); if (n === 'Rakit Word') break; }
+  for (let n = 'Baca Excel BMC'; n; n = next(n)) {
+    chain.push(n);
+    if (n === 'Rakit Word') break;
+  }
 
   const outputs = {};
   const dateNowAsli = Date.now;
@@ -43,14 +46,22 @@ async function jalankanRantai({ xlsx, triggerDate, form, log } = {}) {
     const formJson = form ? { submittedAt: new Date().toISOString(), formMode: 'production', ...form } : {};
     let input = xlsx.map((f) => ({
       json: formJson,
-      binary: { data: { fileName: path.basename(f), mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' } },
+      binary: {
+        data: {
+          fileName: path.basename(f),
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        },
+      },
     }));
 
     for (const name of chain) {
       const t0 = dateNowAsli();
       const items = input;
       const $input = { all: () => items, first: () => items[0] };
-      const $ = (n) => { if (!outputs[n]) throw new Error(`Node "${n}" belum dijalankan`); return { first: () => outputs[n][0], all: () => outputs[n] }; };
+      const $ = (n) => {
+        if (!outputs[n]) throw new Error(`Node "${n}" belum dijalankan`);
+        return { first: () => outputs[n][0], all: () => outputs[n] };
+      };
       const ctx = { helpers: { getBinaryDataBuffer: async (i) => fs.readFileSync(xlsx[i]) } };
       const fn = new AsyncFunction('require', '$input', '$', byName[name].parameters.jsCode);
       let res = await fn.call(ctx, req, $input, $);

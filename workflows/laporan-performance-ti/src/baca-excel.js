@@ -50,8 +50,8 @@ const CONFIG = {
   // yang terisi di daftar ini, lalu diklasifikasikan dengan pola tier.
   kolomGrup: ['Assigned Group', 'Support Group', 'Assignee Group', 'Resolved By', 'Completed by', 'Assignee'],
   tier: {
-    tier1: 'service ?desk',                              // Tier 1: Service Desk
-    daerah: 'daop|divre|sub ?divre|balai ?yasa|lrt',     // Tier 2 Daerah: Daop, Divre, Balai Yasa, LRT
+    tier1: 'service ?desk', // Tier 1: Service Desk
+    daerah: 'daop|divre|sub ?divre|balai ?yasa|lrt', // Tier 2 Daerah: Daop, Divre, Balai Yasa, LRT
     tier3: 'tier ?3|vendor|principal|developer|development', // Tier 3
     // selain di atas = Tier 2 Kantor Pusat
   },
@@ -62,19 +62,55 @@ const CONFIG = {
   // Jenis layanan jaringan DC. Tiket kategori Network dicocokkan ke layanan PERTAMA yang
   // semua kataKunci-nya ditemukan di Summary / OpCat 3 / Penyebab. Sesuaikan daftar ini.
   layananJaringan: [
-    { nama: 'Metronet DCC (DCI) - DCD (BDx) link 1 Lintasarta', kelompok: 'Intranet', kataKunci: ['metronet', 'lintasarta', '(dci|dcc).*(dcd|bdx)'] },
-    { nama: 'Metronet DCC (DCI) - DCD (BDx) link 2 Iforte', kelompok: 'Intranet', kataKunci: ['metronet', 'iforte', '(dci|dcc).*(dcd|bdx)'] },
-    { nama: 'Metronet DC (KP) - DCC (DCI) link 1 Lintasarta', kelompok: 'Intranet', kataKunci: ['metronet', 'lintasarta', 'dci|dcc'] },
-    { nama: 'Metronet DC (KP) - DCC (DCI) link 2 Iforte', kelompok: 'Intranet', kataKunci: ['metronet', 'iforte', 'dci|dcc'] },
-    { nama: 'Metronet DC (KP) - DCD (BDx) link 1 Lintasarta', kelompok: 'Intranet', kataKunci: ['metronet', 'lintasarta', 'dcd|bdx'] },
-    { nama: 'Metronet DC (KP) - DCD (BDx) link 2 Iforte', kelompok: 'Intranet', kataKunci: ['metronet', 'iforte', 'dcd|bdx'] },
-    { nama: 'Metronet DC (KP) - Telkomsel Main Lintasarta', kelompok: 'Intranet', kataKunci: ['telkomsel', 'lintasarta'] },
+    {
+      nama: 'Metronet DCC (DCI) - DCD (BDx) link 1 Lintasarta',
+      kelompok: 'Intranet',
+      kataKunci: ['metronet', 'lintasarta', '(dci|dcc).*(dcd|bdx)'],
+    },
+    {
+      nama: 'Metronet DCC (DCI) - DCD (BDx) link 2 Iforte',
+      kelompok: 'Intranet',
+      kataKunci: ['metronet', 'iforte', '(dci|dcc).*(dcd|bdx)'],
+    },
+    {
+      nama: 'Metronet DC (KP) - DCC (DCI) link 1 Lintasarta',
+      kelompok: 'Intranet',
+      kataKunci: ['metronet', 'lintasarta', 'dci|dcc'],
+    },
+    {
+      nama: 'Metronet DC (KP) - DCC (DCI) link 2 Iforte',
+      kelompok: 'Intranet',
+      kataKunci: ['metronet', 'iforte', 'dci|dcc'],
+    },
+    {
+      nama: 'Metronet DC (KP) - DCD (BDx) link 1 Lintasarta',
+      kelompok: 'Intranet',
+      kataKunci: ['metronet', 'lintasarta', 'dcd|bdx'],
+    },
+    {
+      nama: 'Metronet DC (KP) - DCD (BDx) link 2 Iforte',
+      kelompok: 'Intranet',
+      kataKunci: ['metronet', 'iforte', 'dcd|bdx'],
+    },
+    {
+      nama: 'Metronet DC (KP) - Telkomsel Main Lintasarta',
+      kelompok: 'Intranet',
+      kataKunci: ['telkomsel', 'lintasarta'],
+    },
     { nama: 'Metronet DC (KP) - Telkomsel Backup Iforte', kelompok: 'Intranet', kataKunci: ['telkomsel', 'iforte'] },
     { nama: 'IP Transit DC (KP) Lintasarta', kelompok: 'Internet', kataKunci: ['ip ?transit', 'lintasarta'] },
     { nama: 'IP Transit DCC (DCI) CBN', kelompok: 'Internet', kataKunci: ['ip ?transit', 'cbn'] },
     { nama: 'Internet Dedicated DC (KP) Fiberstar', kelompok: 'Internet', kataKunci: ['fiberstar'] },
-    { nama: 'Internet Dedicated DCC (DCI) Lintasarta', kelompok: 'Internet', kataKunci: ['internet', 'lintasarta', 'dci|dcc'] },
-    { nama: 'Internet Dedicated DCD (BDx) Lintasarta', kelompok: 'Internet', kataKunci: ['internet', 'lintasarta', 'dcd|bdx'] },
+    {
+      nama: 'Internet Dedicated DCC (DCI) Lintasarta',
+      kelompok: 'Internet',
+      kataKunci: ['internet', 'lintasarta', 'dci|dcc'],
+    },
+    {
+      nama: 'Internet Dedicated DCD (BDx) Lintasarta',
+      kelompok: 'Internet',
+      kataKunci: ['internet', 'lintasarta', 'dcd|bdx'],
+    },
     { nama: 'Internet Dedicated DCD (BDx) Iforte', kelompok: 'Internet', kataKunci: ['internet', 'iforte', 'dcd|bdx'] },
   ],
 };
@@ -99,23 +135,35 @@ if (!files.length) throw new Error('Tidak ada file .xlsx pada input. Unggah expo
 const formJson = items[0].json || {};
 // Dijalankan oleh node "Jadwal Bulanan"? (referensi ke node yang tidak jalan akan error)
 let dariJadwal = false;
-try { dariJadwal = !!$('Jadwal Bulanan').first(); } catch (e) { dariJadwal = false; }
-const sumber = dariJadwal ? 'jadwal' : ('submittedAt' in formJson || 'formMode' in formJson) ? 'form' : 'manual';
+try {
+  dariJadwal = !!$('Jadwal Bulanan').first();
+} catch (e) {
+  dariJadwal = false;
+}
+const sumber = dariJadwal ? 'jadwal' : 'submittedAt' in formJson || 'formMode' in formJson ? 'form' : 'manual';
 const periodeInput = String(Object.entries(formJson).find(([k]) => /periode/i.test(k))?.[1] || '').trim();
 // 3.1.2.2 — SLA End Point Security = Total Aset Sentinel / Total Aset BMC × 100% (isian form)
-const angkaForm = (re) => { const v = Object.entries(formJson).find(([k]) => re.test(k))?.[1]; const n = Number(String(v ?? '').replace(/[^0-9.]/g, '')); return v !== undefined && v !== '' && !Number.isNaN(n) ? n : null; };
+const angkaForm = (re) => {
+  const v = Object.entries(formJson).find(([k]) => re.test(k))?.[1];
+  const n = Number(String(v ?? '').replace(/[^0-9.]/g, ''));
+  return v !== undefined && v !== '' && !Number.isNaN(n) ? n : null;
+};
 const manual = { asetSentinel: angkaForm(/sentinel/i), asetBmc: angkaForm(/aset bmc/i) };
 
 // ----------------------------------------------------------------------------
 // 2. Pembaca XLSX (streaming, hemat memori)
 // ----------------------------------------------------------------------------
-const decodeXml = (s) => s
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
-  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-  .replace(/&amp;/g, '&')
-  .replace(/_x([0-9A-Fa-f]{4})_/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
-  .replace(/\r/g, '');
+const decodeXml = (s) =>
+  s
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&amp;/g, '&')
+    .replace(/_x([0-9A-Fa-f]{4})_/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\r/g, '');
 
 const colIndex = (ref) => {
   const letters = ref.replace(/[0-9]/g, '');
@@ -151,7 +199,7 @@ const ringkasNote = (s) => {
   const ev = ambil(/Sec\.?\s*Event\s*:\s*([^\n]+)/i);
   const log = ambil(/(?:Log Source|Source Log)\s*:\s*([^\n]+)/i);
   const cat = ambil(/Threat Category\s*:\s*([^\n]+)/i);
-  return (ev || log || cat) ? JSON.stringify({ ev, log, cat }) : '';
+  return ev || log || cat ? JSON.stringify({ ev, log, cat }) : '';
 };
 
 const isNoteCol = (h) => /^detail note$/i.test(h || '');
@@ -175,7 +223,8 @@ async function readSheetRows(zip, path) {
       else {
         const raw = (inner.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
         if (raw === undefined) continue;
-        v = t === 's' ? { sst: +raw } : t === 'str' || t === 'e' ? decodeXml(raw) : t === 'b' ? raw === '1' : Number(raw);
+        v =
+          t === 's' ? { sst: +raw } : t === 'str' || t === 'e' ? decodeXml(raw) : t === 'b' ? raw === '1' : Number(raw);
       }
       cells[ref ? colIndex(ref) : cells.length] = v;
     }
@@ -192,7 +241,9 @@ async function loadSharedStrings(zip, needed) {
     const idx = i++;
     if (!needed.has(idx)) return;
     const si = chunk.slice(chunk.lastIndexOf('<si'));
-    const text = decodeXml([...si.replace(/<rPh[\s\S]*?<\/rPh>/g, '').matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join(''));
+    const text = decodeXml(
+      [...si.replace(/<rPh[\s\S]*?<\/rPh>/g, '').matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join(''),
+    );
     map.set(idx, needed.get(idx) === 'note' ? ringkasNote(text) : text);
   });
   return map;
@@ -233,20 +284,32 @@ async function readWorkbook(file) {
     const raw = await readSheetRows(zip, rels[rid]);
     // Header: baris (dalam 15 baris pertama) yang dikenali tipeDariHeader
     const headerSst = new Map();
-    raw.slice(0, 15).forEach((r) => r.forEach((c) => { if (c && c.sst !== undefined) headerSst.set(c.sst, 'full'); }));
+    raw.slice(0, 15).forEach((r) =>
+      r.forEach((c) => {
+        if (c && c.sst !== undefined) headerSst.set(c.sst, 'full');
+      }),
+    );
     const hs = await loadSharedStrings(zip, headerSst);
     const asText = (c) => (c && c.sst !== undefined ? hs.get(c.sst) : c);
     let hIdx = -1;
     let header = [];
     for (let r = 0; r < Math.min(15, raw.length); r++) {
       const cand = (raw[r] || []).map((c) => String(asText(c) ?? '').trim());
-      if (tipeDariHeader(cand, file.name)) { hIdx = r; header = cand; break; }
+      if (tipeDariHeader(cand, file.name)) {
+        hIdx = r;
+        header = cand;
+        break;
+      }
     }
     if (hIdx < 0) continue;
     const tipe = tipeDariHeader(header, file.name);
     const body = raw.slice(hIdx + 1).filter((r) => r && r.some((c) => c !== undefined && c !== null && c !== ''));
     const need = new Map();
-    body.forEach((r) => r.forEach((c, ci) => { if (c && c.sst !== undefined) need.set(c.sst, isNoteCol(header[ci]) ? 'note' : 'full'); }));
+    body.forEach((r) =>
+      r.forEach((c, ci) => {
+        if (c && c.sst !== undefined) need.set(c.sst, isNoteCol(header[ci]) ? 'note' : 'full');
+      }),
+    );
     const sst = await loadSharedStrings(zip, need);
     const rows = body.map((r) => {
       const o = {};
@@ -281,21 +344,47 @@ function normalisasi(r, tipe) {
   for (const [k, v] of Object.entries(r)) o[k.trim()] = v;
   for (const k of Object.keys(o)) if (/date/i.test(k)) o[k] = toDate(o[k]);
   for (const k of Object.keys(o)) if (typeof o[k] === 'string') o[k] = o[k].trim();
-  const kolomId = Object.keys(o).find((k) => (tipe === 'problem' ? KOLOM_ID_PROBLEM.test(k)
-    : /incident/.test(tipe) ? k === 'No. Incident' : k === 'Work Order ID'));
+  const kolomId = Object.keys(o).find((k) =>
+    tipe === 'problem'
+      ? KOLOM_ID_PROBLEM.test(k)
+      : /incident/.test(tipe)
+        ? k === 'No. Incident'
+        : k === 'Work Order ID',
+  );
   o._id = str(o[kolomId]);
-  const sd = o['Submit Date'] || Object.entries(o).find(([k, v]) => v instanceof Date && /submit|report|create|open|start/i.test(k))?.[1];
+  const sd =
+    o['Submit Date'] ||
+    Object.entries(o).find(([k, v]) => v instanceof Date && /submit|report|create|open|start/i.test(k))?.[1];
   o._y = Number(o.Year) || (sd ? sd.getUTCFullYear() : null);
   o._m = Number(o.Month) || (sd ? sd.getUTCMonth() + 1 : null);
-  if (o['Detail Note']) { try { o._note = JSON.parse(o['Detail Note']); } catch (e) { o._note = null; } }
+  if (o['Detail Note']) {
+    try {
+      o._note = JSON.parse(o['Detail Note']);
+    } catch (e) {
+      o._note = null;
+    }
+  }
   delete o['Detail Note'];
   return o;
 }
 
 // Event SOC jumlahnya puluhan ribu; simpan kolom yang dipakai saja (hemat memori).
 // (file SLA mungkin tanpa ProCat 2: cukup OpCat 3)
-const isSoc = (r) => (r['ProCat 2'] === undefined || /^security/i.test(str(r['ProCat 2']))) && /soc|mencurigakan/i.test(str(r['OpCat 3']));
-const ringkasSoc = (o) => ({ _soc: true, _id: o._id, _y: o._y, _m: o._m, _note: o._note, Status: o.Status, Priority: o.Priority, 'OpCat 3': o['OpCat 3'], 'ProCat 2': o['ProCat 2'], 'Site Group': o['Site Group'], 'SLM Status': o['SLM Status'] });
+const isSoc = (r) =>
+  (r['ProCat 2'] === undefined || /^security/i.test(str(r['ProCat 2']))) && /soc|mencurigakan/i.test(str(r['OpCat 3']));
+const ringkasSoc = (o) => ({
+  _soc: true,
+  _id: o._id,
+  _y: o._y,
+  _m: o._m,
+  _note: o._note,
+  Status: o.Status,
+  Priority: o.Priority,
+  'OpCat 3': o['OpCat 3'],
+  'ProCat 2': o['ProCat 2'],
+  'Site Group': o['Site Group'],
+  'SLM Status': o['SLM Status'],
+});
 
 const log = [];
 const incMap = new Map();
@@ -328,7 +417,8 @@ for (const f of files) {
 const incAll = [...incMap.values()];
 const woAll = [...woMap.values()];
 const probAll = [...probMap.values()];
-if (!incAll.length && !woAll.length) throw new Error('Tidak ditemukan data incident maupun work order. Log: ' + log.join(' | '));
+if (!incAll.length && !woAll.length)
+  throw new Error('Tidak ditemukan data incident maupun work order. Log: ' + log.join(' | '));
 
 // ----------------------------------------------------------------------------
 // 4. Periode laporan
@@ -336,16 +426,22 @@ if (!incAll.length && !woAll.length) throw new Error('Tidak ditemukan data incid
 //    - form   : isian "Periode (YYYY-MM)", atau bulan terbaru di data bila kosong.
 //    - manual : bulan terbaru di data.
 // ----------------------------------------------------------------------------
-let PY; let PM;
+let PY;
+let PM;
 const mPer = periodeInput.match(/^(\d{4})-(\d{1,2})$/);
 if (dariJadwal) {
   const wib = new Date(Date.now() + 7 * 3600 * 1000); // geser ke WIB, baca dengan getUTC*
   const k = wib.getUTCFullYear() * 12 + wib.getUTCMonth() - 1; // bulan lalu
-  PY = Math.floor(k / 12); PM = (k % 12) + 1;
-} else if (mPer) { PY = +mPer[1]; PM = +mPer[2]; } else {
+  PY = Math.floor(k / 12);
+  PM = (k % 12) + 1;
+} else if (mPer) {
+  PY = +mPer[1];
+  PM = +mPer[2];
+} else {
   const keys = [...incAll, ...woAll].filter((r) => r._y && r._m).map((r) => r._y * 12 + r._m - 1);
   const mx = Math.max(...keys);
-  PY = Math.floor(mx / 12); PM = (mx % 12) + 1;
+  PY = Math.floor(mx / 12);
+  PM = (mx % 12) + 1;
 }
 
 // Excel kumulatif terus bertambah: simpan hanya baris yang dipakai laporan, yaitu
@@ -353,7 +449,10 @@ if (dariJadwal) {
 // bisa menyeberang ke tahun lalu). Data sesudah bulan laporan diabaikan.
 const kLapor = PY * 12 + PM - 1;
 const kAwal = Math.min(PY * 12, kLapor - 2);
-const dipakai = (r) => { const k = r._y * 12 + r._m - 1; return r._y && r._m && k >= kAwal && k <= kLapor; };
+const dipakai = (r) => {
+  const k = r._y * 12 + r._m - 1;
+  return r._y && r._m && k >= kAwal && k <= kLapor;
+};
 const incPakai = incAll.filter(dipakai);
 const woPakai = woAll.filter(dipakai);
 // Baris SLA tanpa info bulan dianggap milik bulan laporan
@@ -361,9 +460,13 @@ const slaPakai = (rows) => rows.map((r) => (r._y && r._m ? r : { ...r, _y: PY, _
 // Problem: bila ada tanggal, ambil bulan laporan; bila tidak, pakai semua baris file
 const probPakai = probAll.filter((r) => !(r._y && r._m) || (r._y === PY && r._m === PM));
 const jmlBulanIni = [...incPakai, ...woPakai].filter((r) => r._y === PY && r._m === PM).length;
-log.push(`Periode ${PY}-${String(PM).padStart(2, '0')} (${sumber}): ${jmlBulanIni} tiket pada bulan laporan, ${incPakai.length + woPakai.length} dari ${incAll.length + woAll.length} baris dipakai`);
+log.push(
+  `Periode ${PY}-${String(PM).padStart(2, '0')} (${sumber}): ${jmlBulanIni} tiket pada bulan laporan, ${incPakai.length + woPakai.length} dari ${incAll.length + woAll.length} baris dipakai`,
+);
 if (dariJadwal && !jmlBulanIni) {
-  throw new Error(`Tidak ada tiket untuk periode ${PY}-${String(PM).padStart(2, '0')} di folder input. Pastikan export BMC terbaru sudah disimpan di local-files/laporan-ti/input/. Log: ${log.join(' | ')}`);
+  throw new Error(
+    `Tidak ada tiket untuk periode ${PY}-${String(PM).padStart(2, '0')} di folder input. Pastikan export BMC terbaru sudah disimpan di local-files/laporan-ti/input/. Log: ${log.join(' | ')}`,
+  );
 }
 
 // ----------------------------------------------------------------------------
@@ -374,15 +477,17 @@ const keJson = (r) => {
   for (const [k, v] of Object.entries(r)) o[k] = v instanceof Date ? v.toISOString() : v;
   return o;
 };
-return [{
-  json: {
-    config: CONFIG,
-    meta: { PY, PM, sumber, log, manual },
-    incOps: incPakai.filter((r) => !r._soc).map(keJson),
-    soc: incPakai.filter((r) => r._soc).map(keJson),
-    wo: woPakai.map(keJson),
-    slaInc: slaPakai(slaInc).map(keJson),
-    slaWo: slaPakai(slaWo).map(keJson),
-    problem: probPakai.map(keJson),
+return [
+  {
+    json: {
+      config: CONFIG,
+      meta: { PY, PM, sumber, log, manual },
+      incOps: incPakai.filter((r) => !r._soc).map(keJson),
+      soc: incPakai.filter((r) => r._soc).map(keJson),
+      wo: woPakai.map(keJson),
+      slaInc: slaPakai(slaInc).map(keJson),
+      slaWo: slaPakai(slaWo).map(keJson),
+      problem: probPakai.map(keJson),
+    },
   },
-}];
+];

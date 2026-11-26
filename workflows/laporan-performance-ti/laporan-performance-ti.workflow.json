@@ -7,10 +7,7 @@
       "name": "Form Upload Excel",
       "type": "n8n-nodes-base.formTrigger",
       "typeVersion": 2.3,
-      "position": [
-        0,
-        0
-      ],
+      "position": [0, 0],
       "webhookId": "7d0e9c52-6b1a-4f7e-9a51-3c1d2e4f5a61",
       "parameters": {
         "formTitle": "Laporan Performance Layanan TI",
@@ -53,10 +50,7 @@
       "name": "Jalankan Manual",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [
-        0,
-        220
-      ],
+      "position": [0, 220],
       "parameters": {}
     },
     {
@@ -64,10 +58,7 @@
       "name": "Jadwal Bulanan",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [
-        0,
-        400
-      ],
+      "position": [0, 400],
       "parameters": {
         "rule": {
           "interval": [
@@ -84,10 +75,7 @@
       "name": "Baca Excel dari Folder Input",
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1,
-      "position": [
-        220,
-        220
-      ],
+      "position": [220, 220],
       "parameters": {
         "operation": "read",
         "fileSelector": "/files/laporan-ti/input/*.xlsx",
@@ -99,10 +87,7 @@
       "name": "Baca Excel BMC",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        480,
-        100
-      ],
+      "position": [480, 100],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
@@ -114,10 +99,7 @@
       "name": "Bab 1 - Executive Summary",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        720,
-        100
-      ],
+      "position": [720, 100],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
@@ -129,10 +111,7 @@
       "name": "Bab 2 - IT Service Management Performance",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        960,
-        100
-      ],
+      "position": [960, 100],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
@@ -144,10 +123,7 @@
       "name": "Bab 3 - IT Operation & Security Performance",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1200,
-        100
-      ],
+      "position": [1200, 100],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
@@ -159,10 +135,7 @@
       "name": "Bab 4 - Data Dukung",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1440,
-        100
-      ],
+      "position": [1440, 100],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
@@ -174,10 +147,7 @@
       "name": "Bab 5 - Data Lampiran",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1680,
-        100
-      ],
+      "position": [1680, 100],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
@@ -189,10 +159,7 @@
       "name": "Rakit Word",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1920,
-        100
-      ],
+      "position": [1920, 100],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
@@ -204,10 +171,7 @@
       "name": "Simpan ke Folder Output",
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1,
-      "position": [
-        2160,
-        0
-      ],
+      "position": [2160, 0],
       "parameters": {
         "operation": "write",
         "fileName": "=/files/laporan-ti/output/{{ $json.fileName }}",
@@ -220,10 +184,7 @@
       "name": "Dari Form?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [
-        2160,
-        220
-      ],
+      "position": [2160, 220],
       "parameters": {
         "conditions": {
           "options": {
@@ -253,10 +214,7 @@
       "name": "Unduh Laporan",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.3,
-      "position": [
-        2400,
-        200
-      ],
+      "position": [2400, 200],
       "webhookId": "7d0e9c52-6b1a-4f7e-9a51-3c1d2e4f5a62",
       "parameters": {
         "operation": "completion",
@@ -272,10 +230,7 @@
       "name": "Catatan",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        460,
-        -260
-      ],
+      "position": [460, -260],
       "parameters": {
         "width": 1720,
         "height": 220,
