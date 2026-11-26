@@ -158,6 +158,27 @@ Hasil backup di `backups/<timestamp>/`:
 - `workflows/` — satu file JSON per workflow (cocok untuk version control / review)
 - `credentials/` — credential **terenkripsi** dengan `N8N_ENCRYPTION_KEY`
 
+## Import workflow dari repo (auto)
+
+Gunakan saat deploy server baru / sinkronisasi dari folder `workflows/` ke database n8n.
+
+```powershell
+# Windows
+powershell -ExecutionPolicy Bypass -File scripts\import-workflows.ps1
+powershell -ExecutionPolicy Bypass -File scripts\import-workflows.ps1 -Publish
+```
+
+```bash
+# Linux / macOS
+./scripts/import-workflows.sh
+./scripts/import-workflows.sh --publish
+```
+
+Keterangan:
+- Default script hanya import (belum publish).
+- Opsi publish memanggil `n8n publish:workflow --id=<id>` untuk tiap file.
+- Aman untuk workflow yang punya `id` tetap: import ulang akan menimpa workflow lama, bukan duplikat.
+
 ## Upgrade n8n
 
 1. Jalankan backup.

@@ -1,0 +1,19 @@
+{
+  "name": "n8n-workflows",
+  "private": true,
+  "description": "Workflow n8n sebagai kode: build, validasi, dan tes otomatis (dipakai developer & CI/Jenkins).",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node scripts/build-all.js",
+    "check": "node scripts/build-all.js --check",
+    "test": "node --test --test-reporter=spec",
+    "verify": "npm run check && npm test"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "docx": "9.5.1",
+    "jszip": "3.10.1"
+  }
+}
