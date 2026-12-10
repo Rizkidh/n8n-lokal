@@ -11,6 +11,28 @@ const { execFileSync } = require('child_process');
 const JSZip = require('jszip');
 const { jalankanRantai } = require('../tools/jalankan-rantai');
 
+function ambilDedupSlaByIdDariHelpers() {
+  const p = path.join(__dirname, '..', 'src', 'lib', 'helpers.js');
+  const src = fs.readFileSync(p, 'utf8');
+  const m = src.match(/const dedupSlaById = \(rows\) => \{[\s\S]*?\n\};/);
+  assert.ok(m, 'Fungsi dedupSlaById tidak ditemukan di helpers.js');
+
+  const mk = new Function(
+    'str',
+    'statusSla',
+    `${m[0]}; return dedupSlaById;`,
+  );
+
+  const strFn = (v) => (v === null || v === undefined ? '' : String(v)).trim();
+  const statusFn = (r) => {
+    const v = strFn(r.MeasurementStatus);
+    if (!v) return 'met';
+    return /missed/i.test(v) ? 'missed' : 'met';
+  };
+
+  return mk(strFn, statusFn);
+}
+
 let DIR;
 let XLSX;
 let KUNCI;
@@ -66,7 +88,7 @@ test('jadwal 1 Des 2026 -> laporan November 2026 sesuai kunci jawaban', async ()
   const { docx, hasil, outputs } = await jalankanRantai({ xlsx: XLSX, triggerDate: '2026-12-01' });
   assert.equal(hasil.sumber, 'jadwal');
   assert.equal(hasil.fileName, 'Laporan_Performance_Layanan_TI_November_2026.docx');
-  const meta = outputs['Baca Excel BMC'][0].json.meta;
+  const meta = outputs['Gabung SLA OLA'][0].json.meta;
   assert.deepEqual([meta.PY, meta.PM], [2026, 11]);
   cekAngka(await teksDocx(docx), KUNCI['2026-11']);
 });
@@ -111,4 +133,36 @@ test('workflow tidak memanggil layanan luar (data tetap di server)', () => {
       );
     }
   }
+});
+
+test('dedup SLA per ID: jumlah tepat, pilih Met terakhir atau Missed terakhir', () => {
+  const dedup = ambilDedupSlaByIdDariHelpers();
+  const rows = [
+    { _id: 'INC-1', MeasurementStatus: 'Met', seq: 1 },
+    { _id: 'INC-1', MeasurementStatus: 'Met', seq: 2 },
+    { _id: 'INC-2', MeasurementStatus: 'Missed', seq: 1 },
+    { _id: 'INC-2', MeasurementStatus: 'Met', seq: 2 },
+    { _id: 'INC-3', MeasurementStatus: 'Missed', seq: 1 },
+    { _id: 'INC-3', MeasurementStatus: 'Missed', seq: 2 },
+    { _id: '', MeasurementStatus: 'Met', seq: 99 },
+  ];
+
+  const out = dedup(rows);
+
+  // jumlah harus tepat = jumlah ID valid unik
+  assert.equal(out.length, 3, `Jumlah dedup salah, dapat ${out.length}, harus 3`);
+
+  const byId = Object.fromEntries(out.map((r) => [r._id, r]));
+
+  // INC-1: met + met -> met terbaru
+  assert.equal(byId['INC-1'].MeasurementStatus, 'Met');
+  assert.equal(byId['INC-1'].seq, 2);
+
+  // INC-2: missed + met -> met (terbaru met)
+  assert.equal(byId['INC-2'].MeasurementStatus, 'Met');
+  assert.equal(byId['INC-2'].seq, 2);
+
+  // INC-3: missed + missed -> missed terbaru
+  assert.equal(byId['INC-3'].MeasurementStatus, 'Missed');
+  assert.equal(byId['INC-3'].seq, 2);
 });

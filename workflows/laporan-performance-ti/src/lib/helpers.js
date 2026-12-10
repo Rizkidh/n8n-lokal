@@ -4,7 +4,7 @@
 // Ubah di src/lib/helpers.js lalu jalankan `node build.js`, jangan di editor n8n.
 //
 // Isi:
-//   1. Data dari node "Baca Excel BMC" + periode laporan
+//   1. Data dari node "Gabung SLA OLA" + periode laporan
 //   2. Fungsi hitung (SLA, countBy, top 3 bulan, filter kategori)
 //   3. Format angka (gaya Indonesia)
 //   4. Pembuat BLOK laporan (h1, para, table, chart, ...). Blok dirender
@@ -12,7 +12,7 @@
 // =============================================================================
 
 // ---- 1. Data & periode -------------------------------------------------------
-const D = $('Baca Excel BMC').first().json;
+const D = $('Gabung SLA OLA').first().json;
 const CONFIG = D.config;
 const { PY, PM } = D.meta;
 
@@ -92,8 +92,8 @@ const slaOf = (rows) => {
 
 // Sumber SLA (2.1, 2.2, 2.4, 2.5, 2.6): file SLA incident/WO wajib ada.
 // Baris SLA dilengkapi dari tiket berdasar ID, lalu didedup per ID dengan aturan:
-// - jika ada Met dan Missed pada ID sama -> simpan Met (Missed dibuang)
-// - jika hanya Missed -> Missed
+// - jika ada Met dan Missed pada ID sama -> simpan Met TERAKHIR
+// - jika tidak ada Met -> simpan Missed TERAKHIR
 // - jika status kosong -> Met
 const socIds = new Set(socAll.map((r) => r._id));
 const lengkapi = (slaRows, tiket) => {
@@ -116,19 +116,20 @@ const dedupSlaById = (rows) => {
     const s = statusSla(r);
     const cur = byId.get(id);
     if (!cur) {
-      byId.set(id, { row: r, status: s });
-      return;
+      byId.set(id, { met: null, missed: null });
     }
-    if (cur.status === 'met') return;
-    if (s === 'met') byId.set(id, { row: r, status: s });
+    const rec = byId.get(id);
+    if (s === 'met') rec.met = r;
+    else rec.missed = r;
   });
-  return [...byId.values()].map((x) => x.row);
+  return [...byId.values()].map((x) => x.met || x.missed).filter(Boolean);
 };
 const slaSrcInc = dedupSlaById(lengkapi(D.slaInc || [], incOps));
 const slaSrcWo = dedupSlaById(lengkapi(D.slaWo || [], woAll));
+const modeSla = D?.meta?.slaSourceMode || {};
 const sumberSla = {
-  inc: 'file SLA incident (MeasurementStatus), dedup per tiket: jika Met+Missed maka Met dipakai',
-  wo: 'file SLA work order (MeasurementStatus), dedup per tiket: jika Met+Missed maka Met dipakai',
+  inc: `file SLA incident (MeasurementStatus) [mode: ${modeSla.incident || 'header-detection'}], dedup per tiket: pakai Met terakhir, jika tidak ada Met maka Missed terakhir`,
+  wo: `file SLA work order (MeasurementStatus) [mode: ${modeSla.workorder || 'header-detection'}], dedup per tiket: pakai Met terakhir, jika tidak ada Met maka Missed terakhir`,
 };
 
 // Tier OLA (2.2 / 2.5): grup = kolom pertama yang terisi di CONFIG.kolomGrup

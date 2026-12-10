@@ -1,4 +1,4 @@
-// Menjalankan rantai Code node "Baca Excel BMC" -> ... -> "Rakit Word" dari
+// Menjalankan rantai Code node "Gabung SLA OLA" -> ... -> "Rakit Word" dari
 // laporan-performance-ti.workflow.json di Node.js biasa (tanpa n8n).
 // Dipakai oleh tools/run-local.js (CLI) dan tests/ (tes otomatis).
 //
@@ -28,7 +28,7 @@ async function jalankanRantai({ xlsx, triggerDate, form, log } = {}) {
   const next = (name) => wf.connections[name]?.main?.[0]?.[0]?.node;
 
   const chain = [];
-  for (let n = 'Baca Excel BMC'; n; n = next(n)) {
+  for (let n = 'Gabung SLA OLA'; n; n = next(n)) {
     chain.push(n);
     if (n === 'Rakit Word') break;
   }
@@ -44,7 +44,7 @@ async function jalankanRantai({ xlsx, triggerDate, form, log } = {}) {
 
   try {
     const formJson = form ? { submittedAt: new Date().toISOString(), formMode: 'production', ...form } : {};
-    let input = xlsx.map((f) => ({
+    const inputAwal = xlsx.map((f) => ({
       json: formJson,
       binary: {
         data: {
@@ -54,9 +54,8 @@ async function jalankanRantai({ xlsx, triggerDate, form, log } = {}) {
       },
     }));
 
-    for (const name of chain) {
+    const jalankanNode = async (name, items) => {
       const t0 = dateNowAsli();
-      const items = input;
       const $input = { all: () => items, first: () => items[0] };
       const $ = (n) => {
         if (!outputs[n]) throw new Error(`Node "${n}" belum dijalankan`);
@@ -68,8 +67,20 @@ async function jalankanRantai({ xlsx, triggerDate, form, log } = {}) {
       // Tiru serialisasi antar-node n8n (Date -> string, dll.), kecuali binary
       res = res.map((it) => ({ json: JSON.parse(JSON.stringify(it.json)), binary: it.binary }));
       outputs[name] = res;
-      input = res;
-      if (log) log(name, dateNowAsli() - t0, JSON.stringify(res[0].json).length / 1e6);
+      if (log) log(name, dateNowAsli() - t0, JSON.stringify(res[0]?.json || {}).length / 1e6);
+      return res;
+    };
+
+    // Jalur paralel setelah baca SMB
+    const [outOla, outSla] = await Promise.all([
+      jalankanNode('Baca OLA BMC', inputAwal),
+      jalankanNode('Baca SLA BMC', inputAwal),
+    ]);
+
+    // Node gabung lalu lanjut rantai normal
+    let input = await jalankanNode('Gabung SLA OLA', outOla.concat(outSla));
+    for (const name of chain.slice(1)) {
+      input = await jalankanNode(name, input);
     }
   } finally {
     Date.now = dateNowAsli;

@@ -22,7 +22,7 @@ const NODE_BAB = [
   'Bab 5 - Data Lampiran',
 ];
 
-const D = $('Baca Excel BMC').first().json;
+const D = $('Gabung SLA OLA').first().json;
 const CONFIG = D.config;
 const { PY, PM, sumber, log } = D.meta;
 const BULAN = [

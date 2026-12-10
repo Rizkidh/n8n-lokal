@@ -21,6 +21,13 @@
 // Tanggal dikirim sebagai teks ISO.
 // =============================================================================
 
+const MODE_AKTIF = (() => {
+  try {
+    return typeof MODE !== 'undefined' ? MODE : 'ALL'; // ALL | OLA | SLA
+  } catch (e) {
+    return 'ALL';
+  }
+})();
 const JSZip = require('jszip');
 
 // ----------------------------------------------------------------------------
@@ -38,9 +45,13 @@ const CONFIG = {
   kosong: 'Data belum tersedia.',
   // true  = bab/sub-bab tanpa data tidak dibuat; muncul otomatis setelah datanya ada di Excel.
   // false = semua bab/sub-bab tetap dibuat dengan isian kosong untuk dilengkapi manual.
-  sembunyikanTanpaData: true,
+  // Fokus saat ini: Bab 2 harus tetap tampil walau data kosong.
+  sembunyikanTanpaData: false,
 
   // 2.1 / 2.4 / 2.6 — status SLA hanya dari MeasurementStatus di file SLA incident & WO.
+  // Prioritas sumber SLA:
+  //   1) file bernama SLA_Incident*.xlsx / SLA_Work_Order*.xlsx (jika ada)
+  //   2) fallback deteksi header MeasurementStatus seperti sebelumnya
   // Jika MeasurementStatus kosong/tidak ada pada tiket, diperlakukan sebagai Met.
   kolomStatusSla: ['MeasurementStatus', 'Measurement Status'],
   polaMet: '^met$|within',
@@ -249,20 +260,51 @@ async function loadSharedStrings(zip, needed) {
   return map;
 }
 
-// Tipe data dikenali dari header (dan nama file sebagai petunjuk tambahan):
+// Tipe data dikenali dari header (dan nama file/sheet sebagai petunjuk tambahan):
 //   problem       : ada kolom ID problem (Problem ID / Problem Investigation ID / No. Problem)
-//   sla-incident  : ada MeasurementStatus + No. Incident (file SLA incident)
-//   sla-wo        : ada MeasurementStatus + Work Order ID (file SLA WO)
+//   sla-incident  : ada MeasurementStatus + No. Incident (file SLA/OLA incident)
+//   sla-wo        : ada MeasurementStatus + Work Order ID (file SLA/OLA WO)
 //   incident      : ada No. Incident
 //   workorder     : ada Work Order ID
 const KOLOM_ID_PROBLEM = /^(problem( investigation)? id|no\.? ?problem|problem number|pbi id)$/i;
-const tipeDariHeader = (hdr, fileName = '') => {
+const KOLOM_ID_INC = /^(no\.? ?incident|incident id|incident number|incident no|inc id)$/i;
+const KOLOM_ID_WO = /^(work order id|wo id|workorder id|work order number|wo number)$/i;
+const fileBasename = (p) => String(p || '').split('/').pop() || '';
+const fileStem = (p) => fileBasename(p).replace(/\.xlsx$/i, '');
+const normFileStem = (p) => fileStem(p).toLowerCase().replace(/[^a-z0-9]/g, '');
+const isNamedSlaIncident = (name) => /slaincident/.test(normFileStem(name));
+const isNamedSlaWorkOrder = (name) => /slaworkorder/.test(normFileStem(name));
+const fileAllowedByMode = (name) => {
+  if (MODE_AKTIF === 'SLA') return isNamedSlaIncident(name) || isNamedSlaWorkOrder(name);
+  if (MODE_AKTIF === 'OLA') return !(isNamedSlaIncident(name) || isNamedSlaWorkOrder(name));
+  return true;
+};
+const tipeAllowedByMode = (tipe) => {
+  // MODE=SLA: hanya sheet SLA (MeasurementStatus)
+  if (MODE_AKTIF === 'SLA') return tipe === 'sla-incident' || tipe === 'sla-wo';
+  // MODE=OLA: file sudah difilter by nama (bukan SLA_Incident/SLA_Work_Order),
+  // jadi semua tipe dari file OLA/incident/WO boleh diproses, termasuk sheet bertipe sla-*.
+  return true;
+};
+
+const tipeDariHeader = (hdr, fileName = '', sheetName = '') => {
   const ada = (re) => hdr.some((h) => re.test(h));
+  const hint = `${fileName} ${sheetName}`.toLowerCase();
+  const hintWo = /\bwo\b|work[ _-]?order|service[ _-]?request|\bsr\b/i.test(hint);
+  const hintInc = /incident|\binc\b/i.test(hint);
+  const hintSlaOla = /\b(sla|ola)\b/i.test(hint);
+
   if (ada(KOLOM_ID_PROBLEM)) return 'problem';
+
   const sla = ada(/^measurement ?status$/i);
-  if (sla) return ada(/^work order id$/i) || /wo|work ?order/i.test(fileName) ? 'sla-wo' : 'sla-incident';
-  if (hdr.includes('No. Incident')) return 'incident';
-  if (hdr.includes('Work Order ID')) return 'workorder';
+  if (sla) {
+    if (ada(/^work order id$/i) || (hintSlaOla && hintWo)) return 'sla-wo';
+    if (ada(/^no\.? incident$/i) || (hintSlaOla && hintInc)) return 'sla-incident';
+    return hintWo ? 'sla-wo' : 'sla-incident';
+  }
+
+  if (ada(/^no\.? incident$/i)) return 'incident';
+  if (ada(/^work order id$/i)) return 'workorder';
   return null;
 };
 
@@ -295,14 +337,14 @@ async function readWorkbook(file) {
     let header = [];
     for (let r = 0; r < Math.min(15, raw.length); r++) {
       const cand = (raw[r] || []).map((c) => String(asText(c) ?? '').trim());
-      if (tipeDariHeader(cand, file.name)) {
+      if (tipeDariHeader(cand, file.name, name)) {
         hIdx = r;
         header = cand;
         break;
       }
     }
     if (hIdx < 0) continue;
-    const tipe = tipeDariHeader(header, file.name);
+    const tipe = tipeDariHeader(header, file.name, name);
     const body = raw.slice(hIdx + 1).filter((r) => r && r.some((c) => c !== undefined && c !== null && c !== ''));
     const need = new Map();
     body.forEach((r) =>
@@ -345,11 +387,7 @@ function normalisasi(r, tipe) {
   for (const k of Object.keys(o)) if (/date/i.test(k)) o[k] = toDate(o[k]);
   for (const k of Object.keys(o)) if (typeof o[k] === 'string') o[k] = o[k].trim();
   const kolomId = Object.keys(o).find((k) =>
-    tipe === 'problem'
-      ? KOLOM_ID_PROBLEM.test(k)
-      : /incident/.test(tipe)
-        ? k === 'No. Incident'
-        : k === 'Work Order ID',
+    tipe === 'problem' ? KOLOM_ID_PROBLEM.test(k) : /incident/.test(tipe) ? KOLOM_ID_INC.test(k) : KOLOM_ID_WO.test(k),
   );
   o._id = str(o[kolomId]);
   const sd =
@@ -387,21 +425,53 @@ const ringkasSoc = (o) => ({
 });
 
 const log = [];
+const filesByMode = files.filter((f) => fileAllowedByMode(f.name));
+if (!filesByMode.length)
+  throw new Error(
+    MODE_AKTIF === 'SLA'
+      ? 'MODE=SLA: Tidak ditemukan file SLA_Incident/SLA_Work_Order pada input.'
+      : MODE_AKTIF === 'OLA'
+        ? 'MODE=OLA: Tidak ditemukan file non-SLA pada input.'
+        : 'Tidak ada file yang cocok dengan mode parser.',
+  );
+const namedSla = {
+  hasIncFile: filesByMode.some((f) => isNamedSlaIncident(f.name)),
+  hasWoFile: filesByMode.some((f) => isNamedSlaWorkOrder(f.name)),
+};
+if (namedSla.hasIncFile || namedSla.hasWoFile) {
+  log.push(
+    `SLA mode nama file aktif: incident=${namedSla.hasIncFile ? 'SLA_Incident*' : 'fallback-header'}, workorder=${namedSla.hasWoFile ? 'SLA_Work_Order*' : 'fallback-header'}`,
+  );
+}
+log.push(`MODE parser: ${MODE_AKTIF}; file dipakai: ${filesByMode.length}/${files.length}`);
 const incMap = new Map();
 const woMap = new Map();
 const probMap = new Map();
 const slaInc = []; // baris SLA (bisa lebih dari satu pengukuran per tiket)
 const slaWo = [];
-for (const f of files) {
+for (const f of filesByMode) {
   const ds = await readWorkbook(f);
   if (!ds.length) log.push(`${f.name}: tidak ada sheet yang dikenali`);
+  const namedInc = isNamedSlaIncident(f.name);
+  const namedWo = isNamedSlaWorkOrder(f.name);
   for (const d of ds) {
+    if (!tipeAllowedByMode(d.tipe)) {
+      log.push(`${f.name} [${d.sumber}] ${d.tipe}: dilewati (MODE=${MODE_AKTIF})`);
+      continue;
+    }
     let baru = 0;
     for (const r of d.rows) {
       let o = normalisasi(r, d.tipe);
       if (d.tipe === 'sla-incident' || d.tipe === 'sla-wo') {
-        if (d.tipe === 'sla-incident' && isSoc(o)) continue; // event SOC tidak dihitung
-        (d.tipe === 'sla-incident' ? slaInc : slaWo).push(o);
+        let targetSla = d.tipe;
+        // Jika file SLA khusus tersedia, pakai klasifikasi dari nama file
+        // agar SLA incident dan SLA work order terpisah tegas.
+        if (namedSla.hasIncFile || namedSla.hasWoFile) {
+          if (namedInc) targetSla = 'sla-incident';
+          else if (namedWo) targetSla = 'sla-wo';
+        }
+        if (targetSla === 'sla-incident' && isSoc(o)) continue; // event SOC tidak dihitung
+        (targetSla === 'sla-incident' ? slaInc : slaWo).push(o);
         baru++;
         continue;
       }
@@ -414,9 +484,31 @@ for (const f of files) {
     log.push(`${f.name} [${d.sumber}] ${d.tipe}: ${d.rows.length} baris, ${baru} dipakai`);
   }
 }
-const incAll = [...incMap.values()];
-const woAll = [...woMap.values()];
+let incAll = [...incMap.values()];
+let woAll = [...woMap.values()];
 const probAll = [...probMap.values()];
+
+// Fallback: bila file incident/workorder utama tidak ada,
+// bentuk dataset incident/wo dari file SLA/OLA agar alur node berikutnya tetap konsisten.
+if (!incAll.length && slaInc.length) {
+  const fbInc = new Map();
+  for (const r of slaInc) {
+    if (!r._id || fbInc.has(r._id)) continue;
+    fbInc.set(r._id, isSoc(r) ? ringkasSoc(r) : r);
+  }
+  incAll = [...fbInc.values()];
+  log.push(`fallback incident dari SLA/OLA: ${incAll.length} tiket unik dari ${slaInc.length} baris sla-incident`);
+}
+if (!woAll.length && slaWo.length) {
+  const fbWo = new Map();
+  for (const r of slaWo) {
+    if (!r._id || fbWo.has(r._id)) continue;
+    fbWo.set(r._id, r);
+  }
+  woAll = [...fbWo.values()];
+  log.push(`fallback workorder dari SLA/OLA: ${woAll.length} tiket unik dari ${slaWo.length} baris sla-wo`);
+}
+
 if (!incAll.length && !woAll.length)
   throw new Error('Tidak ditemukan data incident maupun work order. Log: ' + log.join(' | '));
 
@@ -481,7 +573,18 @@ return [
   {
     json: {
       config: CONFIG,
-      meta: { PY, PM, sumber, log, manual },
+      meta: {
+        PY,
+        PM,
+        sumber,
+        log,
+        manual,
+        parserMode: MODE_AKTIF,
+        slaSourceMode: {
+          incident: namedSla.hasIncFile ? 'file-name:SLA_Incident*' : 'header-detection',
+          workorder: namedSla.hasWoFile ? 'file-name:SLA_Work_Order*' : 'header-detection',
+        },
+      },
       incOps: incPakai.filter((r) => !r._soc).map(keJson),
       soc: incPakai.filter((r) => r._soc).map(keJson),
       wo: woPakai.map(keJson),

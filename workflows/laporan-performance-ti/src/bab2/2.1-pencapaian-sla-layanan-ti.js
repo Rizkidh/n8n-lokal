@@ -14,7 +14,7 @@ function renderSlaLayananTi21() {
       : CONFIG.kosong,
   );
   sumberData(
-    `Filter 2.1: bulan laporan + dedup Incident ID/Work Order ID berdasarkan MeasurementStatus (jika Met+Missed, Missed dibuang). Rumus %SLA = Met / (Met + Missed). SR — ${sumberSla.wo}; Incident — ${sumberSla.inc}.`,
+    `Filter 2.1: bulan laporan + dedup Incident ID/Work Order ID berdasarkan MeasurementStatus (pakai Met terakhir; jika tidak ada Met, pakai Missed terakhir). Rumus %SLA = Met / (Met + Missed). Service Request — ${sumberSla.wo}; Incident — ${sumberSla.inc}.`,
   );
 }
 

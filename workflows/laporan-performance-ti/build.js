@@ -112,6 +112,15 @@ const code = (name, jsCode, position) => ({
 
 const X0 = 480;
 const DX = 240;
+const bacaExcelSrc = src('baca-excel.js');
+const merge = (name, position) => ({
+  id: id(),
+  name,
+  type: 'n8n-nodes-base.merge',
+  typeVersion: 3,
+  position,
+  parameters: { mode: 'append' },
+});
 const nodes = [
   {
     id: id(),
@@ -136,13 +145,21 @@ const nodes = [
     type: 'n8n-nodes-base.readWriteFile',
     typeVersion: 1,
     position: [220, 220],
-    parameters: { operation: 'read', fileSelector: '/files/report-bmc/Automation/**/*.xlsx', options: {} },
+    parameters: {
+      operation: 'read',
+      fileSelector:
+        '/files/report-bmc/Automation/{OLA_Incident,OLA_Work_Order,SLA_Incident,SLA_Work_Order,Survey_Request}.xlsx',
+      options: {},
+    },
   },
-  code('Baca Excel BMC', src('baca-excel.js'), [X0, 100]),
-  ...BAB.map((b, i) => code(b.nama, `${helpers}\n${kodeBab(b)}`, [X0 + DX * (i + 1), 100])),
-  code('Rakit Word', src('rakit-word.js'), [X0 + DX * (BAB.length + 1), 100]),
+  code('Baca OLA BMC', `const MODE = 'OLA';\n\n${bacaExcelSrc}`, [X0, 20]),
+  code('Baca SLA BMC', `const MODE = 'SLA';\n\n${bacaExcelSrc}`, [X0, 220]),
+  merge('Sinkron OLA SLA', [X0 + DX, 120]),
+  code('Gabung SLA OLA', src('gabung-sla-ola.js'), [X0 + DX * 2, 100]),
+  ...BAB.map((b, i) => code(b.nama, `${helpers}\n${kodeBab(b)}`, [X0 + DX * (i + 3), 100])),
+  code('Rakit Word', src('rakit-word.js'), [X0 + DX * (BAB.length + 3), 100]),
 ];
-const xAkhir = X0 + DX * (BAB.length + 2);
+const xAkhir = X0 + DX * (BAB.length + 3);
 nodes.push({
   id: id(),
   name: 'Simpan ke Folder Output',
@@ -157,12 +174,15 @@ nodes.push({
   },
 });
 
-const link = (to) => ({ node: to, type: 'main', index: 0 });
-const rantai = ['Baca Excel BMC', ...BAB.map((b) => b.nama), 'Rakit Word'];
+const link = (to, index = 0) => ({ node: to, type: 'main', index });
+const rantai = ['Gabung SLA OLA', ...BAB.map((b) => b.nama), 'Rakit Word'];
 const connections = {
   'Jalankan Manual': { main: [[link('Baca Excel dari SMB Automation')]] },
   'Jadwal Bulanan': { main: [[link('Baca Excel dari SMB Automation')]] },
-  'Baca Excel dari SMB Automation': { main: [[link('Baca Excel BMC')]] },
+  'Baca Excel dari SMB Automation': { main: [[link('Baca OLA BMC'), link('Baca SLA BMC')]] },
+  'Baca OLA BMC': { main: [[link('Sinkron OLA SLA', 0)]] },
+  'Baca SLA BMC': { main: [[link('Sinkron OLA SLA', 1)]] },
+  'Sinkron OLA SLA': { main: [[link('Gabung SLA OLA')]] },
   'Rakit Word': { main: [[link('Simpan ke Folder Output')]] },
 };
 for (let i = 0; i < rantai.length - 1; i++) connections[rantai[i]] = { main: [[link(rantai[i + 1])]] };
@@ -175,7 +195,7 @@ nodes.push({
   typeVersion: 1,
   position: [X0 - 20, -260],
   parameters: {
-    width: DX * (BAB.length + 2) + 40,
+    width: DX * (BAB.length + 3) + 40,
     height: 220,
     content:
       '## Laporan Performance Layanan TI\nSetiap node Bab mengolah satu bab laporan dan menghasilkan blok isi. **Rakit Word** menggambar grafik dan menyusun .docx.\n\nKode sumber: `workflows/laporan-performance-ti/src/` — ubah di file lalu `node build.js` dan impor ulang. Bagian HELPER BERSAMA di atas node Bab berasal dari `src/lib/helpers.js`.',
