@@ -1,10 +1,21 @@
 h2('Pencapaian SLA Layanan TI');
-pieSideBySide({ title: 'SLA - SERVICE REQUEST', sla: S.slaSR }, { title: 'SLA - INCIDENT', sla: S.slaINC });
-keterangan();
-para(
-  S.slaSR || S.slaINC
-    ? `Pada bulan ${periode} **SLA Service Request** tercapai **${fmtPct(S.slaSR?.pct)}** dan **SLA Incident** tercapai **${fmtPct(S.slaINC?.pct)}** dari total seluruh layanan TI.`
-    : CONFIG.kosong,
-);
-// Rumus 2.1: jumlah tiket per MeasurementStatus (Met/Missed), event SOC dikecualikan
-sumberData(`SR — ${sumberSla.wo}; Incident — ${sumberSla.inc}. SLA = Met / (Met + Missed).`);
+
+//2.1 Pencapaian SLA Layanan TI
+function renderSlaLayananTi21() {
+  const SLA_21 = {
+    sr: slaOf(slaWoM),
+    inc: slaOf(slaIncM),
+  };
+  pieSideBySide({ title: 'SLA - SERVICE REQUEST', sla: SLA_21.sr }, { title: 'SLA - INCIDENT', sla: SLA_21.inc });
+  keterangan();
+  para(
+    SLA_21.sr || SLA_21.inc
+      ? `Pada bulan ${periode} **SLA Service Request** tercapai **${fmtPct(SLA_21.sr?.pct)}** dan **SLA Incident** tercapai **${fmtPct(SLA_21.inc?.pct)}** dari total seluruh layanan TI.`
+      : CONFIG.kosong,
+  );
+  sumberData(
+    `Filter 2.1: bulan laporan + dedup Incident ID/Work Order ID berdasarkan MeasurementStatus (jika Met+Missed, Missed dibuang). Rumus %SLA = Met / (Met + Missed). SR — ${sumberSla.wo}; Incident — ${sumberSla.inc}.`,
+  );
+}
+
+renderSlaLayananTi21();

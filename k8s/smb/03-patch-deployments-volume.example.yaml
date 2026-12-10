@@ -1,0 +1,41 @@
+# Patch ini contoh strategic-merge.
+# Sesuaikan metadata.name dengan Deployment nyata di cluster.
+# Mount path sengaja di /files/report-bmc agar cocok dengan N8N_RESTRICT_FILE_ACCESS_TO=/files
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: n8n
+  namespace: n8n
+spec:
+  template:
+    spec:
+      containers:
+        - name: n8n
+          volumeMounts:
+            - name: nas-report-bmc
+              mountPath: /files/report-bmc
+              readOnly: true
+      volumes:
+        - name: nas-report-bmc
+          persistentVolumeClaim:
+            claimName: pvc-report-bmc-smb
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: n8n-worker
+  namespace: n8n
+spec:
+  template:
+    spec:
+      containers:
+        - name: n8n-worker
+          volumeMounts:
+            - name: nas-report-bmc
+              mountPath: /files/report-bmc
+              readOnly: true
+      volumes:
+        - name: nas-report-bmc
+          persistentVolumeClaim:
+            claimName: pvc-report-bmc-smb

@@ -14,7 +14,7 @@ const helpers = src('lib/helpers.js');
 // Urutan & nama node Bab. Nama harus sama dengan daftar NODE_BAB di src/rakit-word.js.
 // `file`  = satu file sumber
 // `files` = gabungan beberapa file (dipakai untuk Bab 2 per sub-bab)
-const BAB = [
+const SEMUA_BAB = [
   {
     nama: 'Bab 1 - Executive Summary',
     files: [
@@ -92,6 +92,11 @@ const BAB = [
     ],
   },
 ];
+
+// Fokus sementara: generate dokumen hanya Bab 1 & Bab 2.
+// Untuk aktifkan semua bab lagi, ganti jadi: const BAB = SEMUA_BAB;
+const BAB = SEMUA_BAB.slice(0, 2);
+
 const kodeBab = (b) => (b.files ? b.files.map(src).join('\n\n') : src(b.file));
 
 let uid = 0;
@@ -108,46 +113,6 @@ const code = (name, jsCode, position) => ({
 const X0 = 480;
 const DX = 240;
 const nodes = [
-  {
-    id: id(),
-    name: 'Form Upload Excel',
-    type: 'n8n-nodes-base.formTrigger',
-    typeVersion: 2.3,
-    position: [0, 0],
-    webhookId: '7d0e9c52-6b1a-4f7e-9a51-3c1d2e4f5a61',
-    parameters: {
-      formTitle: 'Laporan Performance Layanan TI',
-      formDescription:
-        'Unggah export BMC (report incident, report work order, dll. dalam format .xlsx). File Word laporan akan diunduh otomatis setelah diproses.',
-      formFields: {
-        values: [
-          {
-            fieldLabel: 'File Excel',
-            fieldType: 'file',
-            multipleFiles: true,
-            acceptFileTypes: '.xlsx',
-            requiredField: true,
-          },
-          {
-            fieldLabel: 'Periode (YYYY-MM)',
-            fieldType: 'text',
-            placeholder: 'Kosongkan = bulan terbaru pada data, mis. 2026-10',
-          },
-          {
-            fieldLabel: 'Total Aset Sentinel',
-            fieldType: 'number',
-            placeholder: 'Untuk SLA End Point Security (opsional)',
-          },
-          {
-            fieldLabel: 'Total Aset BMC Kantor Pusat',
-            fieldType: 'number',
-            placeholder: 'Untuk SLA End Point Security (opsional)',
-          },
-        ],
-      },
-      options: { path: 'laporan-performance-ti', buttonLabel: 'Buat Laporan', appendAttribution: false },
-    },
-  },
   {
     id: id(),
     name: 'Jalankan Manual',
@@ -167,80 +132,38 @@ const nodes = [
   },
   {
     id: id(),
-    name: 'Baca Excel dari Folder Input',
+    name: 'Baca Excel dari SMB Automation',
     type: 'n8n-nodes-base.readWriteFile',
     typeVersion: 1,
     position: [220, 220],
-    parameters: { operation: 'read', fileSelector: '/files/laporan-ti/input/*.xlsx', options: {} },
+    parameters: { operation: 'read', fileSelector: '/files/report-bmc/Automation/**/*.xlsx', options: {} },
   },
   code('Baca Excel BMC', src('baca-excel.js'), [X0, 100]),
   ...BAB.map((b, i) => code(b.nama, `${helpers}\n${kodeBab(b)}`, [X0 + DX * (i + 1), 100])),
   code('Rakit Word', src('rakit-word.js'), [X0 + DX * (BAB.length + 1), 100]),
 ];
 const xAkhir = X0 + DX * (BAB.length + 2);
-nodes.push(
-  {
-    id: id(),
-    name: 'Simpan ke Folder Output',
-    type: 'n8n-nodes-base.readWriteFile',
-    typeVersion: 1,
-    position: [xAkhir, 0],
-    parameters: {
-      operation: 'write',
-      fileName: '=/files/laporan-ti/output/{{ $json.fileName }}',
-      dataPropertyName: 'data',
-      options: {},
-    },
+nodes.push({
+  id: id(),
+  name: 'Simpan ke Folder Output',
+  type: 'n8n-nodes-base.readWriteFile',
+  typeVersion: 1,
+  position: [xAkhir, 0],
+  parameters: {
+    operation: 'write',
+    fileName: '=/files/laporan-ti/output/{{ $json.fileName }}',
+    dataPropertyName: 'data',
+    options: {},
   },
-  {
-    id: id(),
-    name: 'Dari Form?',
-    type: 'n8n-nodes-base.if',
-    typeVersion: 2.2,
-    position: [xAkhir, 220],
-    parameters: {
-      conditions: {
-        options: { caseSensitive: true, leftValue: '', typeValidation: 'strict', version: 2 },
-        conditions: [
-          {
-            id: 'c1',
-            leftValue: '={{ $json.sumber }}',
-            rightValue: 'form',
-            operator: { type: 'string', operation: 'equals' },
-          },
-        ],
-        combinator: 'and',
-      },
-      options: {},
-    },
-  },
-  {
-    id: id(),
-    name: 'Unduh Laporan',
-    type: 'n8n-nodes-base.form',
-    typeVersion: 2.3,
-    position: [xAkhir + DX, 200],
-    webhookId: '7d0e9c52-6b1a-4f7e-9a51-3c1d2e4f5a62',
-    parameters: {
-      operation: 'completion',
-      respondWith: 'returnBinary',
-      completionTitle: 'Laporan selesai dibuat',
-      completionMessage: '=File {{ $json.fileName }} sedang diunduh. Salinan juga tersimpan di folder output.',
-      inputDataFieldName: 'data',
-      options: {},
-    },
-  },
-);
+});
 
 const link = (to) => ({ node: to, type: 'main', index: 0 });
 const rantai = ['Baca Excel BMC', ...BAB.map((b) => b.nama), 'Rakit Word'];
 const connections = {
-  'Form Upload Excel': { main: [[link('Baca Excel BMC')]] },
-  'Jalankan Manual': { main: [[link('Baca Excel dari Folder Input')]] },
-  'Jadwal Bulanan': { main: [[link('Baca Excel dari Folder Input')]] },
-  'Baca Excel dari Folder Input': { main: [[link('Baca Excel BMC')]] },
-  'Rakit Word': { main: [[link('Simpan ke Folder Output'), link('Dari Form?')]] },
-  'Dari Form?': { main: [[link('Unduh Laporan')], []] },
+  'Jalankan Manual': { main: [[link('Baca Excel dari SMB Automation')]] },
+  'Jadwal Bulanan': { main: [[link('Baca Excel dari SMB Automation')]] },
+  'Baca Excel dari SMB Automation': { main: [[link('Baca Excel BMC')]] },
+  'Rakit Word': { main: [[link('Simpan ke Folder Output')]] },
 };
 for (let i = 0; i < rantai.length - 1; i++) connections[rantai[i]] = { main: [[link(rantai[i + 1])]] };
 

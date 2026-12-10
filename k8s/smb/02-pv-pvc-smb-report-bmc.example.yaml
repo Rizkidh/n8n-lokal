@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-report-bmc-smb
+spec:
+  capacity:
+    storage: 100Gi
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  mountOptions:
+    - vers=3.0
+    - dir_mode=0555
+    - file_mode=0444
+    - uid=1000
+    - gid=1000
+    - cache=strict
+    - nounix
+    - noserverino
+  csi:
+    driver: smb.csi.k8s.io
+    volumeHandle: report-bmc-smb-172-16-9-70
+    volumeAttributes:
+      source: "//172.16.9.70/report-bmc"
+    nodeStageSecretRef:
+      name: smb-credentials
+      namespace: n8n
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-report-bmc-smb
+  namespace: n8n
+spec:
+  accessModes:
+    - ReadOnlyMany
+  resources:
+    requests:
+      storage: 100Gi
+  volumeName: pv-report-bmc-smb

@@ -5,17 +5,15 @@ Membaca export BMC Remedy (.xlsx) lalu menghasilkan laporan Word dengan susunan
 
 ## Cara pakai
 
-**Lewat form (disarankan)** — buka `http://localhost:5678/form/laporan-performance-ti`,
-unggah satu atau beberapa file .xlsx, klik _Buat Laporan_. File Word langsung terunduh
-dan salinannya disimpan di `local-files/laporan-ti/output/`.
-
-**Lewat editor** — taruh file di `local-files/laporan-ti/input/`, buka workflow di editor,
-klik _Execute workflow_ pada node **Jalankan Manual**. Hasil ada di `local-files/laporan-ti/output/`.
+**Jalankan manual** — workflow membaca file langsung dari SMB mount path
+`/files/report-bmc/Automation/**/*.xlsx`. Jalankan _Execute workflow_ pada node **Jalankan Manual**.
+Hasil Word disimpan di `local-files/laporan-ti/output/`.
 
 **Otomatis setiap bulan** — node **Jadwal Bulanan** berjalan tanggal 1 pukul 06:00 WIB
-(workflow harus aktif/published). Node ini membaca semua .xlsx di `local-files/laporan-ti/input/`
-dan membuat laporan untuk **bulan sebelumnya** (dijalankan 1 Desember → laporan November).
-Excel di folder input boleh terus bertambah (kumulatif), atau setiap bulan ditambah file baru.
+(workflow harus aktif/published). Node ini membaca semua .xlsx di
+`/files/report-bmc/Automation/**/*.xlsx` dan membuat laporan untuk **bulan sebelumnya**
+(dijalankan 1 Desember → laporan November).
+Excel di folder SMB boleh terus bertambah (kumulatif), atau setiap bulan ditambah file baru.
 Tiket ganda dihitung sekali, dan yang dipakai hanya Januari s.d. bulan laporan ditambah 2 bulan
 sebelumnya untuk tabel 3 bulan. Jika bulan laporan tidak punya tiket (export belum diperbarui),
 eksekusi gagal dengan pesan yang jelas dan tidak menghasilkan laporan kosong. Hasil disimpan
@@ -75,11 +73,9 @@ manual, ubah `sembunyikanTanpaData: false` di blok `CONFIG` pada `src/baca-excel
 ## Struktur node dan file
 
 ```
-[Form Upload Excel] ─┐
-[Jalankan Manual] ─┬→ [Baca Excel dari Folder Input] ─┤
-[Jadwal Bulanan]  ─┘
-                                                    ▼
-[Baca Excel BMC] → [Bab 1] → [Bab 2] → [Bab 3] → [Bab 4] → [Bab 5] → [Rakit Word] → [Simpan] + [Unduh]
+[Jalankan Manual] ─┬→ [Baca Excel dari SMB Automation] ─┤
+[Jadwal Bulanan]  ─┘                                     ▼
+[Baca Excel BMC] → [Bab 1] → [Bab 2] → [Bab 3] → [Bab 4] → [Bab 5] → [Rakit Word] → [Simpan]
 ```
 
 | Node n8n                                    | File sumber                      | Isi                                                          |

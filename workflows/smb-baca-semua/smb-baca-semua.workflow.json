@@ -1,0 +1,118 @@
+{
+  "id": "SMBBacaSemua001",
+  "name": "SMB - Baca Semua File Excel",
+  "nodes": [
+    {
+      "id": "smb-0001-manual",
+      "name": "Jalankan Manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "smb-0002-read",
+      "name": "Baca Semua Excel dari SMB",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        240,
+        200
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/files/report-bmc/Automation/**/*.xlsx",
+        "options": {}
+      }
+    },
+    {
+      "id": "smb-0003-perfile",
+      "name": "Metadata Per File",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const item = $input.item;\nconst bin = item.binary || {};\nconst key = Object.keys(bin)[0];\nif (!key) {\n  return {\n    json: {\n      status: 'skip',\n      reason: 'Item tidak punya binary payload',\n    },\n  };\n}\nconst b = bin[key];\nconst fileName = b.fileName || '';\nconst size = Number(b.fileSize || 0);\nconst mimeType = b.mimeType || '';\nconst dir = fileName.includes('/') ? fileName.slice(0, fileName.lastIndexOf('/')) : '';\n\nreturn {\n  json: {\n    status: 'ok',\n    source: 'smb',\n    mountPath: '/files/report-bmc',\n    fileName,\n    directory: dir,\n    fileSize: size,\n    mimeType,\n  },\n  binary: item.binary,\n};"
+      }
+    },
+    {
+      "id": "smb-0004-summary",
+      "name": "Ringkas Total",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const rows = $input.all().map((i) => i.json).filter((r) => r.status === 'ok');\n\nconst totalBytes = rows.reduce((acc, r) => acc + (Number(r.fileSize) || 0), 0);\nconst byDir = {};\nfor (const r of rows) {\n  byDir[r.directory || '/'] = (byDir[r.directory || '/'] || 0) + 1;\n}\n\nreturn [\n  {\n    json: {\n      status: 'ok',\n      source: 'smb',\n      pattern: '/files/report-bmc/Automation/**/*.xlsx',\n      totalFiles: rows.length,\n      totalBytes,\n      directories: byDir,\n      files: rows,\n      generatedAt: new Date().toISOString(),\n    },\n  },\n];"
+      }
+    },
+    {
+      "id": "smb-0005-note",
+      "name": "Catatan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        220,
+        -40
+      ],
+      "parameters": {
+        "width": 720,
+        "height": 180,
+        "content": "## SMB Reader\nWorkflow ini baca semua file Excel langsung dari SMB mount di container n8n.\n\nPattern baca file: `/files/report-bmc/Automation/**/*.xlsx`\n\nOutput akhir node **Ringkas Total**: total file, total size, list file, dan grouping per folder."
+      }
+    }
+  ],
+  "connections": {
+    "Jalankan Manual": {
+      "main": [
+        [
+          {
+            "node": "Baca Semua Excel dari SMB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baca Semua Excel dari SMB": {
+      "main": [
+        [
+          {
+            "node": "Metadata Per File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Metadata Per File": {
+      "main": [
+        [
+          {
+            "node": "Ringkas Total",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta"
+  },
+  "pinData": {},
+  "active": false
+}

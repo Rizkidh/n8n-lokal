@@ -1,5 +1,18 @@
 h2('Trend Kinerja SLA');
 {
+  const SLA_26 = {
+    sr: slaOf(slaWoM),
+    inc: slaOf(slaIncM),
+    srPrev: slaOf(slaSrcWo.filter((r) => inMonth(r, PREV))),
+    incPrev: slaOf(slaSrcInc.filter((r) => inMonth(r, PREV))),
+  };
+
+  // Tambahan ketentuan 2.6: tampilkan nilai SLA periode reporting (sama dengan poin 2.1).
+  para(
+    SLA_26.sr || SLA_26.inc
+      ? `Pada periode reporting ${periode}, nilai **SLA Service Request = ${fmtPct(SLA_26.sr?.pct)}** dan **SLA Incident = ${fmtPct(SLA_26.inc?.pct)}**.`
+      : CONFIG.kosong,
+  );
   // Rumus 2.6: Met/Missed per bulan, Januari s.d. bulan berjalan
   const sr = bulanTren.map((p) => slaOf(slaSrcWo.filter((r) => inMonth(r, p)))?.pct ?? null);
   const inc = bulanTren.map((p) => slaOf(slaSrcInc.filter((r) => inMonth(r, p)))?.pct ?? null);
@@ -22,8 +35,8 @@ h2('Trend Kinerja SLA');
     { widths: [2, 2, 2] },
   );
   keterangan();
-  const dSR = S.slaSR && S.slaSRPrev ? S.slaSR.pct - S.slaSRPrev.pct : null;
-  const dINC = S.slaINC && S.slaINCPrev ? S.slaINC.pct - S.slaINCPrev.pct : null;
+  const dSR = SLA_26.sr && SLA_26.srPrev ? SLA_26.sr.pct - SLA_26.srPrev.pct : null;
+  const dINC = SLA_26.inc && SLA_26.incPrev ? SLA_26.inc.pct - SLA_26.incPrev.pct : null;
   if (dSR !== null || dINC !== null) {
     const t = (d, n) =>
       d === null ? null : `${d < 0 ? 'penurunan' : 'kenaikan'} sebesar **${fmtPct(Math.abs(d))} pada ${n}**`;

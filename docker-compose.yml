@@ -76,6 +76,9 @@ x-n8n-env: &n8n-env
   TZ: ${GENERIC_TIMEZONE:-Asia/Jakarta}
   N8N_GRACEFUL_SHUTDOWN_TIMEOUT: 30
 
+  # Izinkan package npm tertentu dipakai di Code node
+  NODE_FUNCTION_ALLOW_EXTERNAL: jszip,docx,@resvg/resvg-js
+
 # Worker menjalankan eksekusi dan menjadi broker untuk task runner (Code node).
 x-n8n-worker-env: &n8n-worker-env
   <<: *n8n-env
