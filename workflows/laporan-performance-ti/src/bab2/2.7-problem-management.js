@@ -50,7 +50,3 @@ if (PROB.length && KOLOM_PROB.rca)
     { widths: [4, 1.5] },
   );
 else tableKosong(['Kategori RCA', 'Jumlah Tiket'], [], { widths: [4, 1.5] });
-if (PROB.length)
-  sumberData(
-    `${fmtNum(PROB.length)} tiket problem bulan laporan. 2.7.1: jumlah per kolom "${KOLOM_PROB.status || '-'}" (Open/Closed). 2.7.2 & 2.7.3: pivot baris "${KOLOM_PROB.area || '-'}", nilai Count of ${KOLOM_PROB.pbi || 'tiket'} (${fmtNum(PROB_PBI.length)} tiket).`,
-  );

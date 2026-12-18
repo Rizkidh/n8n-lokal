@@ -32,9 +32,6 @@ function renderJumlahTiket231() {
     ],
     { widths: [2, 2] },
   );
-  sumberData(
-    'Filter 2.3.1: bulan laporan + dedup Incident ID/Work Order ID dari MeasurementStatus (pakai Met terakhir; jika tidak ada Met, pakai Missed terakhir). Tiket Detached/tanpa status tetap dihitung.',
-  );
 }
 
 // 2.3.2 Prioritas Tiket

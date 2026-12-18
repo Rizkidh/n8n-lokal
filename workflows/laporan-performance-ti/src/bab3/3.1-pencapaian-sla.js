@@ -22,12 +22,4 @@ for (const [judul, items2] of SLA_OPS) {
     items2.map(([n, p], i) => [n, fmtPct(p), real[i] === null ? '' : fmtPct(real[i])]),
     { widths: [4, 1.5, 1.5], ada: real.some((v) => v !== null) },
   );
-  if (judul.includes('Jaringan'))
-    sumberData(
-      `${insidenJaringan.length} gangguan dari ${CONFIG.layananJaringan.length} jenis layanan jaringan DC (rincian di Data Dukung). SLA layanan = (1 − durasi/${fmtNum(CONFIG.menitSebulan)}) × 100; availability = rata-rata SLA layanan.`,
-    );
-  if (judul.includes('End Point') && slaEndPoint === null)
-    sumberData(
-      'isi "Total Aset Sentinel" dan "Total Aset BMC Kantor Pusat" pada form untuk menghitung SLA End Point Security.',
-    );
 }

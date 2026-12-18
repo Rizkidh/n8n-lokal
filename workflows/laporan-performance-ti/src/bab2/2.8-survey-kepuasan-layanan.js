@@ -48,9 +48,6 @@ function renderHasilSurvey281() {
   para(
     `Pada bulan ${periode} terdapat **${fmtNum(s.total)} respons survey**, dengan **${fmtNum(s.memuaskan)} respons memuaskan** (nilai 4 dan 5) atau **${fmtPct(s.pct)}**.`,
   );
-  sumberData(
-    `Survey_Request (sheet "Survey Request"), bulan laporan; pivot baris Survey Value, nilai Count of Request ID; % Memuaskan = (Nilai 4 + 5) / Jumlah Total.`,
-  );
 }
 
 // 2.8.2 / 2.8.3 Survey per kategori untuk satu Type
@@ -82,9 +79,6 @@ function renderSurveyPerKategori(judul, rows, type) {
   );
   para(
     `Survey ${type} bulan ${periode}: **${fmtNum(s.total)} respons**, **${fmtNum(s.memuaskan)} memuaskan** (nilai 4 dan 5) atau **${fmtPct(s.pct)}**.`,
-  );
-  sumberData(
-    `Survey_Request, filter Type = ${type}; pivot baris Category 1, kolom Survey Value, nilai Count of Request ID; % Memuaskan per kategori = (Nilai 4 + 5) / Jumlah Total per kategori.`,
   );
 }
 

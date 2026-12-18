@@ -127,12 +127,6 @@ const dedupSlaById = (rows) => {
 };
 const slaSrcInc = dedupSlaById(lengkapi(D.slaInc || [], incOps));
 const slaSrcWo = dedupSlaById(lengkapi(D.slaWo || [], woAll));
-const modeSla = D?.meta?.slaSourceMode || {};
-const sumberSla = {
-  inc: `file SLA incident (MeasurementStatus) [mode: ${modeSla.incident || 'header-detection'}], dedup per tiket: pakai Met terakhir, jika tidak ada Met maka Missed terakhir; Detached/kosong tidak dihitung dalam % SLA tetapi tetap masuk total tiket`,
-  wo: `file SLA work order (MeasurementStatus) [mode: ${modeSla.workorder || 'header-detection'}], dedup per tiket: pakai Met terakhir, jika tidak ada Met maka Missed terakhir; Detached/kosong tidak dihitung dalam % SLA tetapi tetap masuk total tiket`,
-};
-
 // OLA 2.2 / 2.5 dari file OLA_Incident / OLA_Work_Order
 const olaIncFile = pulihkanTanggal(D.olaInc || []);
 const olaWoFile = pulihkanTanggal(D.olaWo || []);
@@ -385,7 +379,6 @@ const newList = () => BLOK.push({ t: 'numReset' });
 const keterangan = (text = 'Keterangan:') => BLOK.push({ t: 'label', text });
 const kosong = (text = CONFIG.kosong) => BLOK.push({ t: 'kosong', text });
 const pageBreak = () => BLOK.push({ t: 'pageBreak' });
-const sumberData = (text) => BLOK.push({ t: 'kosong', text: `Sumber data: ${text}` });
 const table = (headers, rows, opts = {}) => BLOK.push({ t: 'table', headers, rows, opts });
 // Tabel dengan kolom pertama berisi label dan kolom lain kosong
 const tableKosong = (headers, labels, opts = {}) =>

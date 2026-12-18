@@ -1,7 +1,4 @@
 h2('Detail SLA Kategori Layanan TI');
-sumberData(
-  `SR — ${sumberSla.wo}; Incident — ${sumberSla.inc}. SLA = Met / (Met + Missed) per jenis layanan / kategori (OpCat 1); Jumlah Tiket termasuk tiket Detached/tanpa status yang tidak masuk rumus SLA.`,
-);
 
 // %SLA per OpCat 1, urut nama kategori
 function slaPerKategoriLocal(rows) {

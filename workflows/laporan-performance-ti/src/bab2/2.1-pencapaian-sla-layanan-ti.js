@@ -18,9 +18,6 @@ function renderSlaLayananTi21() {
       ? `Pada bulan ${periode} **SLA Service Request** tercapai **${fmtPct(SLA_21.sr?.pct)}** (${rinci(SLA_21.sr)}) dan **SLA Incident** tercapai **${fmtPct(SLA_21.inc?.pct)}** (${rinci(SLA_21.inc)}) dari total seluruh layanan TI.`
       : CONFIG.kosong,
   );
-  sumberData(
-    `Filter 2.1: bulan laporan + dedup Incident ID/Work Order ID berdasarkan MeasurementStatus (pakai Met terakhir; jika tidak ada Met, pakai Missed terakhir). Rumus %SLA = Met / (Met + Missed); tiket Detached/tanpa status tidak masuk rumus tetapi tetap dihitung dalam total tiket. Service Request — ${sumberSla.wo}; Incident — ${sumberSla.inc}.`,
-  );
 }
 
 renderSlaLayananTi21();

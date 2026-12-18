@@ -32,9 +32,6 @@ h3('OLA Resolution Tier 2 dan 3 – Kantor Pusat');
       'IT SOC',
     ],
   );
-  sumberData(
-    'Filter 2.5.1: file OLA_Work_Order / OLA_Incident; bulan laporan + Group Tier = Tier 2 dan Tier 3 + GoalCategoryChar = Work Order Resolution / Incident Resolution Time + OLA Group = unit IT Operation (selain Daop, Divre, Balai Yasa, LRT, Service Desk, IT Development); dedup per Duplicate Check (ada Met dan Missed: Missed dihapus; semua Met: disisakan satu); pivot baris OLA Group, kolom MeasurementStatus; %OLA = Met/(Met+Missed) per unit.',
-  );
 }
 h3('OLA Resolution Tier 2 - Daerah');
 {
@@ -66,8 +63,5 @@ h3('OLA Resolution Tier 2 - Daerah');
       'IT Balai Yasa Yogyakarta',
       'IT LRT Jabodebek',
     ],
-  );
-  sumberData(
-    'Filter 2.5.2: file OLA_Work_Order / OLA_Incident; bulan laporan + Group Tier = Tier 2 + GoalCategoryChar = Work Order Resolution / Incident Resolution Time + OLA Group = Daop / Divre / Balai Yasa / LRT; dedup per Duplicate Check (ada Met dan Missed: Missed dihapus; semua Met: disisakan satu); pivot baris OLA Group, kolom MeasurementStatus; %OLA = Met/(Met+Missed) per unit.',
   );
 }

@@ -11,7 +11,7 @@ table(
   { widths: [4, 1.3, 1.2, 1.2, 1.2], fontSize: 17, ada: SLA_JARINGAN.jaringan !== null },
 );
 para(
-  `SLA layanan = (1 − durasi gangguan / ${fmtNum(CONFIG.menitSebulan)} menit) × 100. Availability Jaringan = rata-rata SLA ${slaLayanan.length} jenis layanan (**${fmtPct(SLA_JARINGAN.jaringan)}**); Intranet **${fmtPct(SLA_JARINGAN.intranet)}**, Internet **${fmtPct(SLA_JARINGAN.internet)}**.`,
+  `Availability Jaringan **${fmtPct(SLA_JARINGAN.jaringan)}**; Intranet **${fmtPct(SLA_JARINGAN.intranet)}**, Internet **${fmtPct(SLA_JARINGAN.internet)}**.`,
 );
 h3('Data Dukung Gangguan Jaringan');
 {

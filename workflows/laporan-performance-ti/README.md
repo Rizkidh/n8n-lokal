@@ -40,7 +40,7 @@ file lain, agar hash SHA-256 di log audit membuktikan data sumber tidak diubah.
 
 ## Cara angka dihitung
 
-Rumus lengkap per poin ada di [SPESIFIKASI.md](SPESIFIKASI.md). Ringkasnya:
+Rumus lengkap per poin ada di [SPESIFIKASI.md](SPESIFIKASI.md) (dokumen internal; rumus tidak dicetak di laporan Word). Ringkasnya:
 
 - **SLA** = Met ÷ (Met + Missed) dari `MeasurementStatus`, dedup per tiket (Met terakhir; jika tidak
   ada Met, Missed terakhir). `Detached`/kosong tidak masuk %, tetapi masuk jumlah tiket.
