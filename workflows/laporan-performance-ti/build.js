@@ -86,8 +86,9 @@ const SEMUA_BAB = [
   },
 ];
 
-// Sementara hanya Bab 1 dan 2 (semua bab: const BAB = SEMUA_BAB)
-const BAB = SEMUA_BAB.slice(0, 2);
+// Nomor bab yang dibuat di laporan
+const BAB_AKTIF = [1, 2];
+const BAB = SEMUA_BAB.filter((_, i) => BAB_AKTIF.includes(i + 1));
 
 // Kode satu node Bab (gabungan file-filenya)
 const kodeBab = (b) => (b.files ? b.files.map(src).join('\n\n') : src(b.file));
@@ -104,6 +105,9 @@ const code = (name, jsCode, position) => ({
   position,
   parameters: { mode: 'runOnceForAllItems', language: 'javaScript', jsCode },
 });
+
+// Retry untuk node yang mengakses folder SMB/NAS
+const RETRY = { retryOnFail: true, maxTries: 3, waitBetweenTries: 5000 };
 
 const X0 = 480;
 const DX = 240;
@@ -140,6 +144,7 @@ const nodes = [
     type: 'n8n-nodes-base.readWriteFile',
     typeVersion: 1,
     position: [220, 220],
+    ...RETRY,
     parameters: {
       operation: 'read',
       fileSelector:
@@ -161,11 +166,27 @@ nodes.push({
   type: 'n8n-nodes-base.readWriteFile',
   typeVersion: 1,
   position: [xAkhir, 0],
+  ...RETRY,
   parameters: {
     operation: 'write',
     fileName: '=/files/laporan-ti/output/{{ $json.fileName }}',
     dataPropertyName: 'data',
     options: {},
+  },
+});
+nodes.push(code('Catat Audit', src('catat-audit.js'), [xAkhir + DX, 0]));
+nodes.push({
+  id: id(),
+  name: 'Tulis Log Audit',
+  type: 'n8n-nodes-base.readWriteFile',
+  typeVersion: 1,
+  position: [xAkhir + DX * 2, 0],
+  ...RETRY,
+  parameters: {
+    operation: 'write',
+    fileName: '/files/audit/laporan-ti.jsonl',
+    dataPropertyName: 'data',
+    options: { append: true },
   },
 });
 
@@ -180,6 +201,8 @@ const connections = {
   'Baca SLA BMC': { main: [[link('Sinkron OLA SLA', 1)]] },
   'Sinkron OLA SLA': { main: [[link('Gabung SLA OLA')]] },
   'Rakit Word': { main: [[link('Simpan ke Folder Output')]] },
+  'Simpan ke Folder Output': { main: [[link('Catat Audit')]] },
+  'Catat Audit': { main: [[link('Tulis Log Audit')]] },
 };
 for (let i = 0; i < rantai.length - 1; i++) connections[rantai[i]] = { main: [[link(rantai[i + 1])]] };
 
@@ -203,7 +226,16 @@ const workflow = {
   name: 'Laporan Performance Layanan TI (Excel BMC → Word)',
   nodes,
   connections,
-  settings: { executionOrder: 'v1', timezone: 'Asia/Jakarta' },
+  settings: {
+    executionOrder: 'v1',
+    timezone: 'Asia/Jakarta',
+    errorWorkflow: 'PenangananError1',
+    saveDataErrorExecution: 'all',
+    saveDataSuccessExecution: 'all',
+    saveManualExecutions: true,
+    callerPolicy: 'workflowsFromSameOwner',
+    executionTimeout: 1800,
+  },
   pinData: {},
   active: false,
 };

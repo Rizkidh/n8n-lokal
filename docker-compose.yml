@@ -37,6 +37,9 @@ x-n8n-env: &n8n-env
   N8N_RESTRICT_FILE_ACCESS_TO: /files
   N8N_SECURE_COOKIE: ${N8N_SECURE_COOKIE:-true}
   N8N_PROXY_HOPS: ${N8N_PROXY_HOPS:-0}
+  N8N_PUBLIC_API_DISABLED: "true"
+  N8N_COMMUNITY_PACKAGES_ENABLED: "false"
+  N8N_TEMPLATES_ENABLED: "false"
 
   # --- Privacy / telemetry ---
   N8N_DIAGNOSTICS_ENABLED: "false"
@@ -52,13 +55,18 @@ x-n8n-env: &n8n-env
 
   # --- Data & retensi eksekusi ---
   N8N_DEFAULT_BINARY_DATA_MODE: database
+  EXECUTIONS_DATA_SAVE_ON_ERROR: all
+  EXECUTIONS_DATA_SAVE_ON_SUCCESS: all
+  EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS: "true"
   EXECUTIONS_DATA_PRUNE: "true"
-  EXECUTIONS_DATA_MAX_AGE: ${EXECUTIONS_DATA_MAX_AGE:-336}
+  EXECUTIONS_DATA_MAX_AGE: ${EXECUTIONS_DATA_MAX_AGE:-2160}
   EXECUTIONS_DATA_PRUNE_MAX_COUNT: ${EXECUTIONS_DATA_PRUNE_MAX_COUNT:-50000}
 
   # --- Observability ---
   N8N_LOG_LEVEL: ${N8N_LOG_LEVEL:-info}
-  N8N_LOG_OUTPUT: console
+  N8N_LOG_OUTPUT: console,file
+  N8N_LOG_FILE_SIZE_MAX: 50
+  N8N_LOG_FILE_COUNT_MAX: 30
   N8N_METRICS: "true"
 
   # --- Lain-lain ---
@@ -91,7 +99,18 @@ x-n8n-healthcheck: &n8n-healthcheck
 services:
   postgres:
     <<: *base
-    image: postgres:${POSTGRES_VERSION:-16-alpine}
+    image: postgres:${POSTGRES_VERSION:-17.12-alpine}
+    # Log koneksi dan perubahan skema untuk audit
+    command:
+      - postgres
+      - -c
+      - log_connections=on
+      - -c
+      - log_disconnections=on
+      - -c
+      - log_statement=ddl
+      - -c
+      - "log_line_prefix=%m [%p] %q%u@%d "
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER belum di-set}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD belum di-set}
@@ -100,7 +119,7 @@ services:
       POSTGRES_NON_ROOT_PASSWORD: ${POSTGRES_NON_ROOT_PASSWORD}
       TZ: ${GENERIC_TIMEZONE:-Asia/Jakarta}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data_17:/var/lib/postgresql/data
       - ./config/postgres/init-data.sh:/docker-entrypoint-initdb.d/init-data.sh:ro
     networks:
       - backend
@@ -147,10 +166,12 @@ services:
     image: n8nio/n8n:${N8N_VERSION:?N8N_VERSION belum di-set}
     environment:
       <<: *n8n-env
+      N8N_LOG_FILE_LOCATION: /home/node/logs/n8n-main.log
     ports:
       - "${N8N_BIND_ADDRESS:-127.0.0.1}:${N8N_PUBLISHED_PORT:-5678}:5678"
     volumes:
       - n8n_data:/home/node/.n8n
+      - ./logs:/home/node/logs
       - ./local-files:/files
       # Share SMB //172.16.9.70/report-bmc (read-only) -> /files/report-bmc
       - smb_report_bmc:/files/report-bmc:ro
@@ -178,7 +199,9 @@ services:
     command: ["worker", "--concurrency=${N8N_WORKER_CONCURRENCY:-10}"]
     environment:
       <<: *n8n-worker-env
+      N8N_LOG_FILE_LOCATION: /home/node/logs/n8n-worker.log
     volumes:
+      - ./logs:/home/node/logs
       - ./local-files:/files
       - smb_report_bmc:/files/report-bmc:ro
     networks:
@@ -255,7 +278,8 @@ networks:
   app: {}
 
 volumes:
-  postgres_data:
+  # Data PostgreSQL 17 (volume lama n8n_postgres_data = PostgreSQL 16, simpan sampai upgrade terverifikasi)
+  postgres_data_17:
   redis_data:
   n8n_data:
   caddy_data:

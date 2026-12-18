@@ -25,6 +25,9 @@ const izinkan = (dockerfile.match(/^ARG IZINKAN=(.+)$/m)?.[1] || '')
 // Modul bawaan Node yang diizinkan di Code node
 const BUILTIN_DIIZINKAN = ['crypto'];
 
+// ID semua workflow di repo (untuk cek Error Workflow)
+const idWorkflow = new Set(workflowFiles.map((f) => JSON.parse(fs.readFileSync(f, 'utf8')).id));
+
 test('ada minimal satu workflow', () => {
   assert.ok(workflowFiles.length > 0, 'Tidak ditemukan *.workflow.json');
 });
@@ -33,6 +36,14 @@ for (const file of workflowFiles) {
   const rel = path.relative(ROOT, file);
   const wf = JSON.parse(fs.readFileSync(file, 'utf8'));
   const nama = new Set(wf.nodes.map((n) => n.name));
+
+  test(`${rel}: memakai Error Workflow dan menyimpan data eksekusi untuk audit`, () => {
+    const s = wf.settings || {};
+    if (wf.nodes.some((n) => n.type === 'n8n-nodes-base.errorTrigger')) return;
+    assert.ok(idWorkflow.has(s.errorWorkflow), `settings.errorWorkflow "${s.errorWorkflow}" tidak ada di repo`);
+    assert.equal(s.saveDataErrorExecution, 'all');
+    assert.equal(s.saveDataSuccessExecution, 'all');
+  });
 
   test(`${rel}: punya id tetap dan nama`, () => {
     assert.match(wf.id || '', /^[A-Za-z0-9]{8,}$/, 'Field "id" wajib diisi (alfanumerik, min. 8 karakter)');

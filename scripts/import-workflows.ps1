@@ -60,14 +60,20 @@ try {
     Invoke-Native docker compose cp $file.FullName "$Service`:$target"
     Invoke-Native docker compose exec -T $Service n8n import:workflow --input=$target | Out-Null
 
-    if ($Publish) {
-      $wf = Get-Content $file.FullName -Raw | ConvertFrom-Json
-      if ($wf.id) {
-        Invoke-Native docker compose exec -T $Service n8n publish:workflow --id=$($wf.id) | Out-Null
-        Write-Host "      publish: $($wf.id)"
+    # Error workflow wajib published agar bisa dipanggil; workflow tanpa trigger selain manual tidak bisa di-publish
+    $wf = Get-Content $file.FullName -Raw | ConvertFrom-Json
+    $tipe = @($wf.nodes | ForEach-Object { $_.type })
+    $isErrorWf = $tipe -contains 'n8n-nodes-base.errorTrigger'
+    if ($Publish -or $isErrorWf) {
+      if (-not $wf.id) {
+        Write-Host '      lewati publish: field id tidak ditemukan' -ForegroundColor Yellow
+      }
+      elseif (-not ($tipe | Where-Object { $_ -like '*Trigger' -and $_ -ne 'n8n-nodes-base.manualTrigger' })) {
+        Write-Host '      lewati publish: hanya punya trigger manual' -ForegroundColor Yellow
       }
       else {
-        Write-Host '      lewati publish: field id tidak ditemukan' -ForegroundColor Yellow
+        Invoke-Native docker compose exec -T $Service n8n publish:workflow --id=$($wf.id) | Out-Null
+        Write-Host "      publish: $($wf.id)"
       }
     }
   }

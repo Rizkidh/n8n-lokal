@@ -1,6 +1,7 @@
 // Node "Rakit Word": menyusun blok dari node Bab 1-5 menjadi file .docx.
 
 const docx = require('docx');
+const crypto = require('crypto');
 const { Resvg } = require('@resvg/resvg-js');
 
 // Node Bab yang dirakit, sesuai urutan bab
@@ -877,6 +878,8 @@ return [
     json: {
       sumber,
       fileName,
+      ukuran: buffer.length,
+      sha256: crypto.createHash('sha256').update(buffer).digest('hex'),
       periode,
       bab: babTampil.map((b) => `${b.bab}. ${b.judul} (${b.blok.length} blok)`),
       dilewati,

@@ -31,6 +31,7 @@ return [
         ...(Dola.meta || Dsla.meta || {}),
         log: gabungLog,
         modeParser: 'PARALEL_OLA_SLA',
+        fileInput: [...arr(Dola?.meta?.fileInput), ...arr(Dsla?.meta?.fileInput)],
         slaSourceMode: Dsla?.meta?.slaSourceMode || Dola?.meta?.slaSourceMode,
       },
       incOps: arr(Dola.incOps),

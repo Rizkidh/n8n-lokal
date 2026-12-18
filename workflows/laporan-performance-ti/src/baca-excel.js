@@ -8,6 +8,7 @@ const MODE_AKTIF = (() => {
   }
 })();
 const JSZip = require('jszip');
+const crypto = require('crypto');
 
 // Pengaturan laporan dan pola rumus (regex, tidak peka huruf besar/kecil); lihat SPESIFIKASI.md.
 const CONFIG = {
@@ -308,8 +309,9 @@ const periodeDariNama = (nama) => {
   return m ? { y: Number(m[2]), m: NAMA_BULAN.indexOf(m[1]) + 1 } : null;
 };
 
-// Semua sheet yang dikenali dalam satu file: [{ tipe, rows, sumber, periodeSheet, file }]
+// Semua sheet yang dikenali dalam satu file: [{ tipe, rows, sumber, periodeSheet, file }]; sheet lain dicatat di file.sheetLain
 async function readWorkbook(file) {
+  file.sheetLain = [];
   const zip = await JSZip.loadAsync(file.buf);
   const wbXml = await zip.file('xl/workbook.xml').async('string');
   const relsXml = await zip.file('xl/_rels/workbook.xml.rels').async('string');
@@ -343,7 +345,10 @@ async function readWorkbook(file) {
         break;
       }
     }
-    if (hIdx < 0) continue;
+    if (hIdx < 0) {
+      file.sheetLain.push(name);
+      continue;
+    }
     const tipe = tipeDariHeader(header, file.name, name);
     // Sub-header di bawah header yang di-merge (mis. "Tiket BMC" -> "Insident" | "Problem2")
     let mulai = hIdx + 1;
@@ -527,7 +532,16 @@ for (const f of filesByMode) {
     }
     log.push(`${f.name} [${d.sumber}] ${d.tipe}: ${d.rows.length} baris, ${baru} dipakai`);
   }
+  if (f.sheetLain.length) log.push(`${f.name}: sheet tidak dibaca: ${f.sheetLain.join(', ')}`);
 }
+
+// Identitas file input untuk audit (nama, ukuran, SHA-256, sheet yang tidak dibaca)
+const fileInput = filesByMode.map((f) => ({
+  nama: fileBasename(f.name),
+  ukuran: f.buf.length,
+  sha256: crypto.createHash('sha256').update(f.buf).digest('hex'),
+  sheetLain: f.sheetLain,
+}));
 let incAll = [...incMap.values()];
 let woAll = [...woMap.values()];
 const probAll = [...probMap.values()];
@@ -616,6 +630,7 @@ return [
         log,
         manual,
         parserMode: MODE_AKTIF,
+        fileInput,
         slaSourceMode: {
           incident: namedSla.hasIncFile ? 'file-name:SLA_Incident*' : 'header-detection',
           workorder: namedSla.hasWoFile ? 'file-name:SLA_Work_Order*' : 'header-detection',

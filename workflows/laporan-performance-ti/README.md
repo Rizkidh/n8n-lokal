@@ -24,54 +24,47 @@ Setelah Word dibuka, tekan **Yes** saat diminta memperbarui field agar Daftar Is
 
 ## Format input yang dikenali
 
-Workflow memeriksa semua sheet di semua file dan mengenali tipenya dari header
-(boleh ada baris judul di atas header):
+Node **Baca Excel dari SMB Automation** membaca file berikut dari `/files/report-bmc/Automation/`.
+Jenis setiap sheet dikenali dari header-nya (boleh ada baris judul di atas header). Sheet lain
+(misalnya pivot buatan tangan) tidak dibaca dan namanya dicatat di log serta di audit.
 
-| Header berisi   | Dipakai sebagai           |
-| --------------- | ------------------------- |
-| `No. Incident`  | Data incident             |
-| `Work Order ID` | Data service request (WO) |
+| File                                       | Header yang dikenali                                                                  | Dipakai untuk              |
+| ------------------------------------------ | ------------------------------------------------------------------------------------- | -------------------------- |
+| `SLA_Incident.xlsx`, `SLA_Work_Order.xlsx` | `MeasurementStatus` + `No. Incident` / `Work Order ID`                                | SLA (2.1, 2.4, 2.6, Bab 1) |
+| `OLA_Incident.xlsx`, `OLA_Work_Order.xlsx` | `MeasurementStatus`, `Group Tier`, `GoalCategoryChar`, `OLA Group`, `Duplicate Check` | OLA (2.2, 2.5)             |
+| `Problem_Management.xlsx`                  | `Problem`, `Akar Masalah` (sheet `Problem_<Bulan>_<Tahun>`)                           | Problem (2.7)              |
+| `Survey_Request.xlsx`                      | `Request ID`, `Survey Value`                                                          | Survey (2.8)               |
 
-Kolom yang dipakai: `Year`, `Month`, `Submit Date`, `Status`, `Priority`, `Summary`,
-`Penyebab`, `Perbaikan`, `Pencegahan`, `OpCat 1/2/3`, `ProCat 2`, `Aplikasi`,
-`SLM Status`, `Resolved Date`, `Site Group`, `Detail Note` (hanya baris _Sec. Event_,
-_Log Source_, _Threat Category_). Tiket ganda antar-file (nomor tiket sama) dihitung sekali.
-Hanya baris sheet (data asli) yang dihitung. Pivot table / pivot cache diabaikan, walaupun
-pivot cache memuat lebih banyak baris (mis. `report incident.xlsx`: 2 baris di sheet).
-
-Untuk grafik tren (Januari s.d. bulan laporan), masukkan juga export bulan-bulan sebelumnya.
+Folder `Automation` sebaiknya hanya berisi export asli BMC. Buat pivot atau olahan manual di salinan
+file lain, agar hash SHA-256 di log audit membuktikan data sumber tidak diubah.
 
 ## Cara angka dihitung
 
-- **Event SOC** = incident dengan `ProCat 2` diawali "Security" dan `OpCat 3` memuat
-  "SOC"/"mencurigakan". Event SOC dipisahkan dari statistik incident (seperti
-  "Incident tanpa Event SOC" di laporan).
-- **SLA** (2.1, 2.4, 2.6, Bab 1, 4.5) = Met ÷ (Met + Missed) dari kolom `MeasurementStatus` file SLA incident/WO,
-  setelah dedup per tiket (Met terakhir; jika tidak ada Met, Missed terakhir). Tiket berstatus
-  `Detached` atau kosong **tidak** masuk rumus %, tetapi tetap dihitung dalam total/jumlah tiket.
-- **OLA** (2.2, 2.5) masih memakai aturan lama: status kosong/selain Missed dihitung Met.
-- **Kategori** = `OpCat 1`; **rincian/top 3** = `OpCat 3`; varian penulisan seperti
-  "SD-WAN"/"SDWAN" digabung.
-- **Gangguan Aplikasi** per kolom `Aplikasi`; analisa diambil dari kolom `Penyebab`/`Perbaikan`.
-- **End User** = Gangguan Perangkat di Site Group Kantor Pusat (di luar Locotrack/PIDS/CCTV).
-- **Pusdalyan** per `OpCat 2` (PIDS/CCTV/Wifi).
-- **Response & Recovery Rate Insiden Siber** = event SOC berstatus Closed/Resolved ÷ total event SOC.
+Rumus lengkap per poin ada di [SPESIFIKASI.md](SPESIFIKASI.md). Ringkasnya:
 
-## Bab / sub-bab tanpa data tidak dibuat
+- **SLA** = Met ÷ (Met + Missed) dari `MeasurementStatus`, dedup per tiket (Met terakhir; jika tidak
+  ada Met, Missed terakhir). `Detached`/kosong tidak masuk %, tetapi masuk jumlah tiket.
+- **OLA** = Met ÷ (Met + Missed) setelah filter bulan, `Group Tier`, `GoalCategoryChar` (Response /
+  Resolution) dan `OLA Group`, lalu dedup per `Duplicate Check` (ada Met dan Missed → Missed dihapus).
+- **Problem** = jumlah per `Status`; area dan kategori RCA = jumlah per `Aplikasi` (baris dengan no. PBI).
+- **Survey** = % Memuaskan = (nilai 4 + 5) ÷ total, keseluruhan dan per `Type` / `Category 1`.
+- **Event SOC** dipisahkan dari statistik incident.
 
-Bab atau sub-bab yang belum punya data **tidak dimasukkan** ke laporan. Bagian itu otomatis muncul
-begitu datanya ada di Excel input. Penomoran judul dan Daftar Isi menyesuaikan, dan bab yang semua
-sub-babnya kosong tidak dibuat. Daftar bagian yang dilewati ada di output node **Rakit Word**
-(field `dilewati`).
+## Bab tanpa data
 
-Sub-bab dianggap berisi data bila ada tabel dengan nilai (selain kosong, `-`, `0`, `…`), grafik
-dengan nilai lebih dari 0, atau SLA yang terhitung. Kolom target/program saja tidak dihitung
-sebagai data. Teks "Data belum tersedia." dan grafik placeholder juga dihitung kosong.
+`sembunyikanTanpaData` di blok `CONFIG` (`src/baca-excel.js`) mengatur bagian yang belum punya data:
+`false` (saat ini) = tetap dibuat dengan isian kosong; `true` = tidak dibuat, dan daftar bagian
+yang dilewati ada di output node **Rakit Word** (field `dilewati`). Bab yang dibuat diatur di
+`BAB_AKTIF` pada `build.js` (saat ini Bab 1 dan 2).
 
-Bagian yang tidak ada di export BMC (misalnya OLA per tier tanpa grup, Problem Management tanpa file
-problem, Survey Kepuasan, utilisasi DC/storage/network, aset TI, facility DC, email/cloud/VPN, lisensi)
-akan dilewati sampai datanya tersedia. Agar semua bab tetap dibuat dengan isian kosong untuk dilengkapi
-manual, ubah `sembunyikanTanpaData: false` di blok `CONFIG` pada `src/baca-excel.js`.
+## Audit dan error
+
+- **Catat Audit** → **Tulis Log Audit** menambah satu baris JSON ke `local-files/audit/laporan-ti.jsonl`
+  untuk setiap laporan: waktu, ID eksekusi, pemicu, periode, file input (ukuran, SHA-256, sheet yang
+  tidak dibaca), jumlah baris per data, dan file output (ukuran, SHA-256).
+- Jika eksekusi gagal, workflow **Penanganan Error (Audit)** (`workflows/penanganan-error/`) mencatat
+  satu baris ke `local-files/audit/error.jsonl`.
+- Node yang mengakses NAS memakai retry 3 kali (jeda 5 detik); batas waktu eksekusi 30 menit.
 
 ## Struktur node dan file
 
@@ -79,26 +72,26 @@ manual, ubah `sembunyikanTanpaData: false` di blok `CONFIG` pada `src/baca-excel
 [Jalankan Manual] ─┬→ [Baca Excel dari SMB Automation] ─┬→ [Baca OLA BMC] ─┐
 [Jadwal Bulanan]  ─┘                                     └→ [Baca SLA BMC] ─┴→ [Sinkron OLA SLA] → [Gabung SLA OLA]
                                                                                                     ↓
-[Gabung SLA OLA] → [Bab 1] → [Bab 2] → [Bab 3] → [Bab 4] → [Bab 5] → [Rakit Word] → [Simpan]
+[Bab 1] → [Bab 2] → [Rakit Word] → [Simpan ke Folder Output] → [Catat Audit] → [Tulis Log Audit]
 ```
 
-| Node n8n                                    | File sumber                      | Isi                                                          |
-| ------------------------------------------- | -------------------------------- | ------------------------------------------------------------ |
-| Baca Excel BMC                              | `src/baca-excel.js`              | Baca .xlsx, rapikan data, tentukan periode, `CONFIG`         |
-| Bab 1 - Executive Summary                   | `src/bab1-executive-summary.js`  | Gambaran umum, highlight, area perbaikan, rekomendasi        |
-| Bab 2 - IT Service Management Performance   | `src/bab2-itsm.js`               | SLA, OLA, statistik tiket, trend SLA, problem, survey        |
-| Bab 3 - IT Operation & Security Performance | `src/bab3-operation-security.js` | SLA operasional, tren, top gangguan, DC, network, aset       |
-| Bab 4 - Data Dukung                         | `src/bab4-data-dukung.js`        | Tabel pendukung SLA, SOC, incident DC/aplikasi, database     |
-| Bab 5 - Data Lampiran                       | `src/bab5-lampiran.js`           | Facility, VM, SOC (lokasi, event, log source), aset, lisensi |
-| Rakit Word                                  | `src/rakit-word.js`              | Gambar grafik, susun .docx (cover, daftar isi, bab)          |
-| _(disisipkan ke setiap node Bab)_           | `src/lib/helpers.js`             | Data & periode, hitung SLA/top-N, format angka, pembuat blok |
+| Node n8n                                  | File sumber                           | Isi                                                   |
+| ----------------------------------------- | ------------------------------------- | ----------------------------------------------------- |
+| Baca OLA BMC / Baca SLA BMC               | `src/baca-excel.js`                   | Baca .xlsx (file OLA / file SLA), periode, `CONFIG`   |
+| Gabung SLA OLA                            | `src/gabung-sla-ola.js`               | Gabung output kedua parser                            |
+| Bab 1 - Executive Summary                 | `src/bab1/*.js`                       | Gambaran umum, highlight, area perbaikan, rekomendasi |
+| Bab 2 - IT Service Management Performance | `src/bab2/*.js`                       | SLA, OLA, statistik tiket, tren SLA, problem, survey  |
+| Bab 3 – 5 (belum aktif)                   | `src/bab3/`, `src/bab4/`, `src/bab5/` | Operation & security, data dukung, lampiran           |
+| Rakit Word                                | `src/rakit-word.js`                   | Gambar grafik, susun .docx (cover, daftar isi, bab)   |
+| Catat Audit                               | `src/catat-audit.js`                  | Baris audit JSON                                      |
+| _(disisipkan ke setiap node Bab)_         | `src/lib/helpers.js`                  | Data, rumus, format angka, pembuat blok               |
 
 Node Bab tidak membuat Word secara langsung. Setiap node Bab menghasilkan daftar **blok**
 (`h1`, `para`, `table`, `image(chartBar(...))`, dan seterusnya) dalam JSON. **Rakit Word** lalu
 menomori judul secara otomatis dan merender blok-blok itu. Jadi, untuk mengubah isi suatu bab,
 cukup edit file bab tersebut.
 
-**Contoh — menambah sub-bab di Bab 3:** di `src/bab3-operation-security.js` tambahkan
+**Contoh — menambah sub-bab di Bab 2:** buat file di `src/bab2/`, daftarkan di `SEMUA_BAB` pada `build.js`, lalu tulis
 
 ```js
 h2('Judul Sub-bab Baru');
@@ -106,30 +99,25 @@ para(`Pada bulan ${periode} terdapat **${fmtNum(incM.length)}** tiket.`);
 table(['Kolom A', 'Kolom B'], [['x', '1']], { widths: [3, 1] });
 ```
 
-**Menambah bab baru:** buat `src/bab6-xxx.js` (akhiri dengan `return selesai(6, 'Judul');`),
-daftarkan di array `BAB` pada `build.js` dan di `NODE_BAB` pada `src/rakit-word.js`.
+**Menambah bab baru:** buat folder `src/bab6/` (file terakhir berisi `return selesai(6, 'Judul');`),
+daftarkan di `SEMUA_BAB` dan `BAB_AKTIF` pada `build.js` dan di `NODE_BAB` pada `src/rakit-word.js`.
 
 ## Mengubah workflow
 
 1. Ubah file di `src/`. Konfigurasi laporan (judul, klasifikasi, unit, font, target SLA)
    ada di blok `CONFIG` di `src/baca-excel.js`.
 2. `node build.js` → menulis `laporan-performance-ti.workflow.json`.
-3. (Opsional) Uji lokal tanpa n8n:
+3. Uji lokal tanpa n8n (Node versi di `workflows/.nvmrc`):
    ```sh
-   npm i --prefix /tmp/laporan-deps docx@9.5.1 @resvg/resvg-js@2.6.2 jszip@3.10.1
-   DEPS=/tmp/laporan-deps node tools/run-local.js hasil.docx ../../local-files/laporan-ti/input/*.xlsx
-   # simulasi trigger jadwal pada tanggal tertentu (-> laporan bulan sebelumnya)
-   TRIGGER_DATE=2026-11-01 DEPS=/tmp/laporan-deps node tools/run-local.js hasil.docx ../../local-files/laporan-ti/input/*.xlsx
-   # data dummy Nov 2025 – 1 Des 2026 + kunci jawaban angka per bulan
-   DEPS=/tmp/laporan-deps node tools/buat-data-tes.js        # -> local-files/laporan-ti/tes/
-   TRIGGER_DATE=2026-12-01 DEPS=/tmp/laporan-deps node tools/run-local.js hasil.docx ../../local-files/laporan-ti/tes/*.xlsx
+   cd workflows && npm ci && npm run verify          # build --check + semua tes
+   cd laporan-performance-ti
+   TRIGGER_DATE=2026-12-01 node tools/run-local.js hasil.docx ../../local-files/laporan-ti/input/*.xlsx
+   node tools/buat-data-tes.js                       # data dummy + kunci jawaban -> local-files/laporan-ti/tes/
    ```
-4. Impor ulang:
+4. Impor ulang semua workflow (termasuk Penanganan Error), lalu restart agar worker memakai versi baru:
    ```sh
-   docker cp workflows/laporan-performance-ti/laporan-performance-ti.workflow.json n8n-n8n-1:/tmp/wf.json
-   docker exec n8n-n8n-1 n8n import:workflow --input=/tmp/wf.json
-   docker exec n8n-n8n-1 n8n publish:workflow --id=LaporanPerfTI001
-   docker compose restart n8n n8n-worker   # worker juga, agar tidak memakai versi lama
+   ./scripts/import-workflows.sh --publish
+   docker compose restart n8n n8n-worker
    ```
 
 Kode juga bisa diedit langsung di editor n8n, tetapi perubahan itu akan tertimpa saat impor

@@ -216,3 +216,68 @@ test('OLA 2.2.1: dedup per Duplicate Check, Met mengalahkan Missed, %OLA = Met/(
   assert.equal(olaDuplicateCheckOf([{ 'Duplicate Check': 'X', MeasurementStatus: 'Detached' }]), null);
   assert.equal(olaDuplicateCheckOf([]), null);
 });
+
+// Menjalankan kode Code node dengan $, $input, $workflow dan $execution tiruan
+function jalankanKodeNode(file, { $ = () => ({}), input = [], workflow = {}, execution = {} }) {
+  const kode = fs.readFileSync(path.join(__dirname, '..', '..', file), 'utf8');
+  const $input = { first: () => input[0], all: () => input };
+  return new Function('$', '$input', '$workflow', '$execution', kode)($, $input, workflow, execution);
+}
+
+test('Catat Audit: satu baris JSON berisi input, jumlah baris dan hash output', () => {
+  const data = {
+    'Gabung SLA OLA': {
+      json: {
+        meta: {
+          PY: 2026,
+          PM: 11,
+          sumber: 'jadwal',
+          log: ['ok'],
+          fileInput: [{ nama: 'OLA_Incident.xlsx', sha256: 'abc' }],
+        },
+        incOps: [1, 2],
+        olaInc: [1],
+      },
+    },
+    'Rakit Word': { json: { fileName: 'Laporan.docx', ukuran: 10, sha256: 'def', bab: ['1. A'] } },
+  };
+  const [out] = jalankanKodeNode('laporan-performance-ti/src/catat-audit.js', {
+    $: (n) => ({ first: () => data[n] }),
+    workflow: { id: 'LaporanPerfTI001', name: 'Laporan' },
+    execution: { id: '42', mode: 'trigger' },
+  });
+  const baris = Buffer.from(out.binary.data.data, 'base64').toString();
+  assert.ok(baris.endsWith('\n') && !baris.trimEnd().includes('\n'), 'harus tepat satu baris JSONL');
+  const j = JSON.parse(baris);
+  assert.equal(j.status, 'sukses');
+  assert.equal(j.periode, '2026-11');
+  assert.equal(j.eksekusi.id, '42');
+  assert.equal(j.input[0].sha256, 'abc');
+  assert.equal(j.jumlahBaris.incOps, 2);
+  assert.equal(j.jumlahBaris.survey, 0);
+  assert.equal(j.output.sha256, 'def');
+});
+
+test('Catat Error: satu baris JSON berisi workflow, eksekusi dan pesan error', () => {
+  const [out] = jalankanKodeNode('penanganan-error/src/catat-error.js', {
+    input: [
+      {
+        json: {
+          workflow: { id: 'LaporanPerfTI001', name: 'Laporan' },
+          execution: {
+            id: '7',
+            mode: 'trigger',
+            lastNodeExecuted: 'Baca OLA BMC',
+            error: { message: 'File tidak ada', stack: 'x' },
+          },
+        },
+      },
+    ],
+  });
+  const j = JSON.parse(Buffer.from(out.binary.data.data, 'base64').toString());
+  assert.equal(j.status, 'gagal');
+  assert.equal(j.workflow.id, 'LaporanPerfTI001');
+  assert.equal(j.eksekusi.id, '7');
+  assert.equal(j.nodeTerakhir, 'Baca OLA BMC');
+  assert.equal(j.error.pesan, 'File tidak ada');
+});

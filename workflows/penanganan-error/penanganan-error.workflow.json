@@ -1,0 +1,102 @@
+{
+  "id": "PenangananError1",
+  "name": "Penanganan Error (Audit)",
+  "nodes": [
+    {
+      "id": "c0e7a1b0-0001-4e11-9a01-000000000001",
+      "name": "Saat Workflow Gagal",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c0e7a1b0-0002-4e11-9a01-000000000002",
+      "name": "Catat Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Node \"Catat Error\": satu baris JSON jejak audit untuk setiap eksekusi workflow yang gagal.\nconst e = $input.first().json;\nconst err = e.execution?.error || e.trigger?.error || {};\n\nconst catatan = {\n  waktu: new Date().toISOString(),\n  status: 'gagal',\n  workflow: { id: e.workflow?.id, nama: e.workflow?.name },\n  eksekusi: {\n    id: e.execution?.id ?? null,\n    mode: e.execution?.mode ?? e.trigger?.mode ?? null,\n    url: e.execution?.url ?? null,\n    retryOf: e.execution?.retryOf ?? null,\n  },\n  nodeTerakhir: e.execution?.lastNodeExecuted ?? null,\n  error: {\n    pesan: err.message ?? String(err),\n    node: err.node?.name ?? null,\n    stack: String(err.stack ?? '').slice(0, 4000),\n  },\n};\n\nreturn [\n  {\n    json: catatan,\n    binary: {\n      data: {\n        data: Buffer.from(`${JSON.stringify(catatan)}\\n`).toString('base64'),\n        mimeType: 'application/x-ndjson',\n        fileName: 'error.jsonl',\n        fileExtension: 'jsonl',\n      },\n    },\n  },\n];\n"
+      }
+    },
+    {
+      "id": "c0e7a1b0-0003-4e11-9a01-000000000003",
+      "name": "Tulis Log Error",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        480,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "parameters": {
+        "operation": "write",
+        "fileName": "/files/audit/error.jsonl",
+        "dataPropertyName": "data",
+        "options": {
+          "append": true
+        }
+      }
+    },
+    {
+      "id": "c0e7a1b0-0004-4e11-9a01-000000000004",
+      "name": "Catatan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -220
+      ],
+      "parameters": {
+        "width": 720,
+        "height": 180,
+        "content": "## Penanganan Error (Audit)\nDipakai sebagai **Error Workflow** oleh workflow lain (Settings > Error Workflow). Setiap eksekusi yang gagal dicatat satu baris JSON ke `/files/audit/error.jsonl`.\n\nKode sumber: `workflows/penanganan-error/`."
+      }
+    }
+  ],
+  "connections": {
+    "Saat Workflow Gagal": {
+      "main": [
+        [
+          {
+            "node": "Catat Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Catat Error": {
+      "main": [
+        [
+          {
+            "node": "Tulis Log Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "active": false
+}

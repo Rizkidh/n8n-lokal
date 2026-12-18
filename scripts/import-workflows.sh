@@ -107,13 +107,18 @@ for file in "${files[@]}"; do
   docker compose cp "$file" "$SERVICE:$target" >/dev/null
   docker compose exec -T "$SERVICE" n8n import:workflow --input="$target" >/dev/null
 
-  if [ "$PUBLISH" -eq 1 ]; then
+  # Error workflow wajib published agar bisa dipanggil; workflow tanpa trigger selain manual tidak bisa di-publish
+  is_error_wf=0
+  grep -q '"n8n-nodes-base.errorTrigger"' "$file" && is_error_wf=1
+  if [ "$PUBLISH" -eq 1 ] || [ "$is_error_wf" -eq 1 ]; then
     wf_id="$(sed -nE 's/^[[:space:]]*"id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' "$file" | head -n1)"
-    if [ -n "$wf_id" ]; then
+    if [ -z "$wf_id" ]; then
+      echo "      lewati publish: field id tidak ditemukan"
+    elif ! grep -E '"type": *"[^"]*Trigger"' "$file" | grep -qv manualTrigger; then
+      echo "      lewati publish: hanya punya trigger manual"
+    else
       docker compose exec -T "$SERVICE" n8n publish:workflow --id="$wf_id" >/dev/null
       echo "      publish: $wf_id"
-    else
-      echo "      lewati publish: field id tidak ditemukan"
     fi
   fi
 done

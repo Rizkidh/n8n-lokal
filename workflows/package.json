@@ -3,7 +3,7 @@
   "private": true,
   "description": "Workflow n8n sebagai kode: build, validasi, dan tes otomatis (dipakai developer & CI/Jenkins).",
   "engines": {
-    "node": ">=25.9.0 <26"
+    "node": ">=26.12.1 <27"
   },
   "scripts": {
     "build": "node scripts/build-all.js",
