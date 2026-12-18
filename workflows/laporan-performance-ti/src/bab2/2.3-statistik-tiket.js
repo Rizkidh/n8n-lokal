@@ -7,7 +7,7 @@ const STAT_231 = {
   jmlINC: slaIncM.length,
 };
 
-//2.3.1 Jumlah Tiket Service Request dan Incident
+// 2.3.1 Jumlah Tiket Service Request dan Incident
 function renderJumlahTiket231() {
   h3('Jumlah Tiket Service Request dan Incident');
   const { jmlSR, jmlINC } = STAT_231;
@@ -32,12 +32,9 @@ function renderJumlahTiket231() {
     ],
     { widths: [2, 2] },
   );
-  sumberData(
-    'Filter 2.3.1: bulan laporan + dedup Incident ID/Work Order ID dari MeasurementStatus (pakai Met terakhir; jika tidak ada Met, pakai Missed terakhir).',
-  );
 }
 
-//2.3.2 Prioritas Tiket
+// 2.3.2 Prioritas Tiket
 function rowsPrioritas232() {
   const { srRows, incRows } = STAT_231;
   const map = [
@@ -58,6 +55,7 @@ function rowsPrioritas232() {
   return rows;
 }
 
+// Render 2.3.2
 function renderPrioritas232() {
   h3('Prioritas Tiket');
   const rows = rowsPrioritas232();
@@ -68,8 +66,7 @@ function renderPrioritas232() {
   );
 }
 
-
-//2.3.3 Status Tiket
+// 2.3.3 Status Tiket
 function rowsStatus233() {
   const { srRows, incRows } = STAT_231;
   const map = [
@@ -88,6 +85,7 @@ function rowsStatus233() {
   return rows;
 }
 
+// Render 2.3.3
 function renderStatus233() {
   h3('Status Tiket');
   const rows = rowsStatus233();

@@ -1,19 +1,10 @@
-// =============================================================================
-// Node n8n : "Rakit Word"
-//
-// Mengumpulkan blok dari node Bab 1–5, menggambar grafik (SVG -> PNG) dan
-// menyusun file .docx: cover, kata pengantar, daftar isi, lalu isi bab.
-// Judul bab dinomori otomatis (1, 1.1, 1.1.1) sesuai urutan.
-//
-// Jenis blok (dibuat lewat helper di src/lib/helpers.js):
-//   h1/h2/h3, p, bullet, num, numReset, label, kosong, pageBreak,
-//   table, placeholder, chart, pies
-// =============================================================================
+// Node "Rakit Word": menyusun blok dari node Bab 1-5 menjadi file .docx.
 
 const docx = require('docx');
+const crypto = require('crypto');
 const { Resvg } = require('@resvg/resvg-js');
 
-// Urutan bab = urutan node di bawah ini. Tambah/hapus bab cukup ubah daftar ini.
+// Node Bab yang dirakit, sesuai urutan bab
 const NODE_BAB = [
   'Bab 1 - Executive Summary',
   'Bab 2 - IT Service Management Performance',
@@ -41,6 +32,7 @@ const BULAN = [
 ];
 const periode = `${BULAN[PM - 1]} ${PY}`;
 
+// ---- 1. Ambil blok dari setiap node Bab ----
 const babList = [];
 for (const nama of NODE_BAB) {
   let out = null;
@@ -54,24 +46,17 @@ for (const nama of NODE_BAB) {
 babList.sort((a, b) => a.bab - b.bab);
 if (!babList.length) throw new Error('Tidak ada output dari node Bab. Pastikan nama node sesuai daftar NODE_BAB.');
 
-// ----------------------------------------------------------------------------
-// Lewati bab / sub-bab tanpa data (CONFIG.sembunyikanTanpaData)
-//   - Tabel  : berisi data bila opts.ada === true, atau (tanpa opts.ada) ada sel di luar
-//              kolom pertama yang terisi selain '', '-', '0', '0 Tiket', 'NIHIL', '…'.
-//   - Grafik : ada nilai > 0. Pie SLA berdampingan: salah satu SLA terhitung.
-//   - Placeholder grafik / teks abu-abu "Data belum tersedia" = tidak ada data.
-//   - Paragraf/daftar hanya menentukan bila sub-bab tidak punya tabel/grafik sama sekali.
-// Judul dipertahankan bila isinya sendiri berisi data ATAU salah satu sub-babnya dipertahankan.
-// Bab yang semua sub-babnya kosong tidak dibuat. Penomoran & daftar isi menyesuaikan.
-// ----------------------------------------------------------------------------
+// ---- 2. Sembunyikan sub-bab tanpa data (CONFIG.sembunyikanTanpaData) ----
 const LEVEL = { h1: 1, h2: 2, h3: 3 };
+// true untuk sel tabel yang dianggap kosong ('', '-', '0', 'NIHIL', ...)
 const selKosong = (v) => {
   const t = String(v ?? '').trim();
   return !t || /^(-|0|0 tiket|nihil)$/i.test(t) || t.includes('…');
 };
+// true bila ada angka bukan nol
 const adaNilai = (vals) => (vals || []).some((v) => typeof v === 'number' && v !== 0);
+// Isi blok: true = ada data, false = kosong, null = teks biasa
 function nilaiBlok(b) {
-  // true = berisi data, false = wadah kosong, null = netral (teks)
   switch (b.t) {
     case 'table':
       return typeof b.opts?.ada === 'boolean' ? b.opts.ada : b.rows.some((r) => r.slice(1).some((c) => !selKosong(c)));
@@ -88,6 +73,7 @@ function nilaiBlok(b) {
   }
 }
 const dilewati = [];
+// Blok bab tanpa judul yang seluruh isinya kosong
 function pangkas(blok, bab) {
   const root = { judul: true, level: 0, isi: [], anak: [] };
   const stack = [root];
@@ -138,7 +124,7 @@ const babTampil =
     ? babList
     : babList.map((b) => ({ ...b, blok: pangkas(b.blok, b.bab) })).filter((b) => b.blok.some((x) => x.t === 'h1'));
 
-// Format angka (dipakai label grafik)
+// Format angka untuk label grafik
 const fmtNum = (n) => (n === null || n === undefined || Number.isNaN(n) ? '-' : Math.round(n).toLocaleString('id-ID'));
 const fmtPct = (n, d = 2) =>
   n === null || n === undefined || Number.isNaN(n)
@@ -147,9 +133,7 @@ const fmtPct = (n, d = 2) =>
 const pctOf = (a, b) => (b ? (a / b) * 100 : null);
 const potong = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
-// ----------------------------------------------------------------------------
-// 7. Grafik (SVG -> PNG)
-// ----------------------------------------------------------------------------
+// ---- 3. Grafik (SVG -> PNG) ----
 const PALET = [
   '#4472C4',
   '#ED7D31',
@@ -163,8 +147,10 @@ const PALET = [
   '#997300',
 ];
 const FONT_SVG = 'Liberation Sans, Arial, Helvetica, sans-serif';
+// Escape teks untuk SVG
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+// SVG ke PNG
 function svgToPng(svg, w) {
   const r = new Resvg(svg, {
     fitTo: { mode: 'width', value: w * 2 },
@@ -179,6 +165,7 @@ function svgToPng(svg, w) {
   return r.render().asPng();
 }
 
+// Label dipecah menjadi baris maksimal max karakter
 function wrapLabel(s, max) {
   const words = String(s).split(/\s+/);
   const lines = [''];
@@ -193,6 +180,7 @@ function wrapLabel(s, max) {
   return lines;
 }
 
+// Legenda grafik
 function legendSvg(names, colors, y, W) {
   const items = names.map((n, i) => ({ n: potong(n, 40), c: colors[i % colors.length] }));
   const widths = items.map((it) => 22 + it.n.length * 6.2);
@@ -218,6 +206,7 @@ function legendSvg(names, colors, y, W) {
   return { svg: out, h: rows.length * 18 };
 }
 
+// Grafik pie / donut
 function chartPie(title, slices, opts = {}) {
   const W = opts.w || 320;
   const H = 260;
@@ -244,7 +233,6 @@ function chartPie(title, slices, opts = {}) {
     }
     a = a2;
   });
-  // label
   let lab = '';
   let ly = 70;
   slices.forEach((s, i) => {
@@ -262,7 +250,7 @@ ${body}${lab}</svg>`;
   return { png: svgToPng(svg, W), w: W, h: H };
 }
 
-// series: [{name, values[], color?}] ; kategori: []
+// Grafik batang; series: [{ name, values, color? }]
 function chartBar(title, kategori, series, opts = {}) {
   const W = opts.w || 620;
   const pct = !!opts.percent;
@@ -339,7 +327,10 @@ function chartBar(title, kategori, series, opts = {}) {
       series.forEach((s, si) => {
         const v = s.values[ci];
         if (v === null || v === undefined) return;
-        const col = opts.threshold !== undefined && v >= opts.threshold && series.length === 1 ? '#C00000' : colors[si];
+        const col =
+          opts.threshold !== undefined && v >= opts.threshold && series.length === 1
+            ? '#C00000'
+            : s.colors?.[ci] || colors[si];
         body += `<rect x="${left}" y="${gy + si * bh}" width="${Math.max(0, x(v) - left)}" height="${bh - 1}" fill="${col}"/>`;
         body += `<text x="${x(v) + 4}" y="${gy + si * bh + bh - 2}" font-size="${bh < 9 ? 7.5 : 9.5}" fill="#404040">${esc(fmtV(v))}</text>`;
       });
@@ -353,6 +344,7 @@ ${body}</svg>`;
   return { png: svgToPng(svg, W), w: W, h: H };
 }
 
+// Grafik garis; series: [{ name, values, color? }]
 function chartLine(title, kategori, series, opts = {}) {
   const W = opts.w || 620;
   const pct = !!opts.percent;
@@ -410,7 +402,7 @@ ${body}</svg>`;
   return { png: svgToPng(svg, W), w: W, h: H };
 }
 
-// Sumbu dengan langkah "rapi" (1/2/5 x 10^n); integer=true -> langkah minimal 1
+// Skala sumbu dengan langkah bulat
 function niceAxis(min, max, integer, fixedMax) {
   let step = niceStep(max - min);
   if (integer) step = Math.max(1, Math.round(step));
@@ -422,6 +414,7 @@ function niceAxis(min, max, integer, fixedMax) {
   return { min: lo, max: hi, step, ticks, dec };
 }
 
+// Langkah sumbu 1, 2, 5 atau 10 x 10^n
 function niceStep(range) {
   const raw = (range || 1) / 5;
   const mag = 10 ** Math.floor(Math.log10(raw));
@@ -429,9 +422,7 @@ function niceStep(range) {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag;
 }
 
-// ----------------------------------------------------------------------------
-// 8. Pembangun dokumen Word
-// ----------------------------------------------------------------------------
+// ---- 4. Elemen dokumen Word ----
 const {
   Document,
   Packer,
@@ -456,11 +447,12 @@ const {
   TableLayoutType,
 } = docx;
 
-const LEBAR_KONTEN = 9026; // A4 dengan margin 2,54 cm (twip)
+// Lebar isi halaman A4 (twip)
+const LEBAR_KONTEN = 9026;
 const body = [];
 
+// Teks dengan **tebal** menjadi TextRun
 function runs(text, base = {}) {
-  // **tebal** dalam teks
   const parts = String(text)
     .split(/(\*\*[^*]+\*\*)/g)
     .filter(Boolean);
@@ -468,6 +460,7 @@ function runs(text, base = {}) {
     p.startsWith('**') ? new TextRun({ ...base, text: p.slice(2, -2), bold: true }) : new TextRun({ ...base, text: p }),
   );
 }
+// Paragraf, daftar, keterangan dan teks abu-abu
 const para = (text, opt = {}) =>
   body.push(
     new Paragraph({
@@ -510,6 +503,7 @@ const kosong = (txt = CONFIG.kosong) =>
 const pageBreak = () => body.push(new Paragraph({ children: [new PageBreak()] }));
 
 const counters = [0, 0, 0, 0];
+// Judul bab bernomor otomatis (1, 1.1, 1.1.1)
 function heading(level, title) {
   counters[level - 1]++;
   for (let i = level; i < counters.length; i++) counters[i] = 0;
@@ -528,6 +522,7 @@ const h2 = (t) => heading(2, t);
 const h3 = (t) => heading(3, t);
 const h4 = (t) => heading(4, t);
 
+// Gambar grafik
 function image(chart, maxW = 600) {
   const w = Math.min(maxW, chart.w);
   const h = Math.round((chart.h * w) / chart.w);
@@ -541,6 +536,7 @@ function image(chart, maxW = 600) {
   );
 }
 
+// Kotak putus-putus pengganti grafik yang belum ada datanya
 function placeholderChart(judul) {
   const border = { style: BorderStyle.DASHED, size: 6, color: 'A6A6A6' };
   body.push(
@@ -574,7 +570,7 @@ function placeholderChart(judul) {
 
 const cellBorder = { style: BorderStyle.SINGLE, size: 4, color: '7F7F7F' };
 const borders = { top: cellBorder, bottom: cellBorder, left: cellBorder, right: cellBorder };
-// headers: [] ; rows: [[]] ; opts: {widths: [rasio], align: ['left'|'center'|'right'], boldLast, fontSize}
+// Tabel; opts: { widths, align, boldLast, fontSize }
 function table(headers, rows, opts = {}) {
   const n = headers.length;
   const ratio = opts.widths || headers.map(() => 1);
@@ -624,13 +620,12 @@ function table(headers, rows, opts = {}) {
 
 // Dua pie SLA berdampingan
 function pieSideBySide(c1, c2) {
-  // dua grafik dalam satu baris (tabel tanpa border)
   const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
   const nb = { top: none, bottom: none, left: none, right: none };
   const mk = (c) =>
     new TableCell({ borders: nb, width: { size: LEBAR_KONTEN / 2, type: WidthType.DXA }, children: [c] });
   const img = (spec) => {
-    if (!spec.sla)
+    if (!spec.sla || !(spec.sla.met + spec.sla.miss))
       return new Paragraph({
         alignment: AlignmentType.CENTER,
         children: [
@@ -672,10 +667,7 @@ function pieSideBySide(c1, c2) {
   body.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
 }
 
-// ----------------------------------------------------------------------------
-// 9. Cover, kata pengantar, daftar isi
-// ----------------------------------------------------------------------------
-// ---- Cover ------------------------------------------------------------------
+// ---- 5. Cover, kata pengantar dan daftar isi ----
 const cover = [
   new Paragraph({
     spacing: { before: 1200 },
@@ -697,7 +689,6 @@ const cover = [
   }),
 ];
 
-// ---- Kata pengantar & daftar isi --------------------------------------------
 body.push(
   new Paragraph({
     alignment: AlignmentType.CENTER,
@@ -722,9 +713,9 @@ body.push(
 body.push(new TableOfContents('Daftar Isi', { hyperlink: true, headingStyleRange: '1-3' }));
 pageBreak();
 
-// ----------------------------------------------------------------------------
-// 10. Render blok dari setiap bab
-// ----------------------------------------------------------------------------
+// ---- 6. Isi bab ----
+
+// Spesifikasi grafik dari node Bab ke gambar
 const renderChart = (s) =>
   s.kind === 'pie'
     ? chartPie(s.title, s.slices, s.opts)
@@ -783,9 +774,7 @@ for (const bab of babTampil) {
   }
 }
 
-// ----------------------------------------------------------------------------
-// 10. Rakit dokumen
-// ----------------------------------------------------------------------------
+// ---- 7. Rakit dokumen ----
 const headerFooter = {
   headers: {
     default: new Header({
@@ -892,6 +881,8 @@ return [
     json: {
       sumber,
       fileName,
+      ukuran: buffer.length,
+      sha256: crypto.createHash('sha256').update(buffer).digest('hex'),
       periode,
       bab: babTampil.map((b) => `${b.bab}. ${b.judul} (${b.blok.length} blok)`),
       dilewati,

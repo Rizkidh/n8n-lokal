@@ -1,26 +1,14 @@
-// Menjalankan rantai Code node "Gabung SLA OLA" -> ... -> "Rakit Word" dari
-// laporan-performance-ti.workflow.json di Node.js biasa (tanpa n8n).
-// Dipakai oleh tools/run-local.js (CLI) dan tests/ (tes otomatis).
-//
-// Library (docx, jszip, @resvg/resvg-js) dicari di:
-//   1. $DEPS/node_modules  (bila env DEPS di-set, cara lama)
-//   2. workflows/node_modules (hasil `npm ci` di folder workflows/)
+// Menjalankan Code node workflow laporan di Node.js tanpa n8n (dipakai run-local.js dan tes).
 const fs = require('fs');
 const path = require('path');
 
 const WORKFLOW_JSON = path.join(__dirname, '..', 'laporan-performance-ti.workflow.json');
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 
+// require dari $DEPS/node_modules bila DEPS di-set
 const req = (m) => (process.env.DEPS ? require(path.join(process.env.DEPS, 'node_modules', m)) : require(m));
 
-/**
- * @param {object}   opsi
- * @param {string[]} opsi.xlsx         path file .xlsx input
- * @param {string}   [opsi.triggerDate] 'YYYY-MM-DD' = simulasi trigger "Jadwal Bulanan" pada tanggal itu (06:00 WIB)
- * @param {object}   [opsi.form]        simulasi Form Trigger, mis. { 'Periode (YYYY-MM)': '2026-10' }
- * @param {Function} [opsi.log]         dipanggil per node: (nama, ms, ukuranJsonMB)
- * @returns {Promise<{outputs: object, docx: Buffer, hasil: object}>}
- */
+// Menjalankan workflow untuk file xlsx; triggerDate/form meniru trigger jadwal/form -> { outputs, docx, hasil }
 async function jalankanRantai({ xlsx, triggerDate, form, log } = {}) {
   if (!xlsx || !xlsx.length) throw new Error('Minimal satu file .xlsx');
   const wf = JSON.parse(fs.readFileSync(WORKFLOW_JSON, 'utf8'));
@@ -64,20 +52,17 @@ async function jalankanRantai({ xlsx, triggerDate, form, log } = {}) {
       const ctx = { helpers: { getBinaryDataBuffer: async (i) => fs.readFileSync(xlsx[i]) } };
       const fn = new AsyncFunction('require', '$input', '$', byName[name].parameters.jsCode);
       let res = await fn.call(ctx, req, $input, $);
-      // Tiru serialisasi antar-node n8n (Date -> string, dll.), kecuali binary
       res = res.map((it) => ({ json: JSON.parse(JSON.stringify(it.json)), binary: it.binary }));
       outputs[name] = res;
       if (log) log(name, dateNowAsli() - t0, JSON.stringify(res[0]?.json || {}).length / 1e6);
       return res;
     };
 
-    // Jalur paralel setelah baca SMB
     const [outOla, outSla] = await Promise.all([
       jalankanNode('Baca OLA BMC', inputAwal),
       jalankanNode('Baca SLA BMC', inputAwal),
     ]);
 
-    // Node gabung lalu lanjut rantai normal
     let input = await jalankanNode('Gabung SLA OLA', outOla.concat(outSla));
     for (const name of chain.slice(1)) {
       input = await jalankanNode(name, input);

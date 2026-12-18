@@ -1,21 +1,15 @@
-// =============================================================================
-// Node n8n: "Baca Excel BMC" (gabung hasil parser paralel)
-//
-// Menggabungkan output node:
-//   - Baca OLA BMC  (MODE=OLA)
-//   - Baca SLA BMC  (MODE=SLA)
-//
-// Output dijaga kompatibel dengan node Mapping/Bab/Rakit Word.
-// =============================================================================
+// Node "Gabung SLA OLA": menggabungkan output node "Baca OLA BMC" dan "Baca SLA BMC".
 
 const rows = $input.all().map((i) => i.json || {});
+// Nilai ke array (bukan array -> [])
 const arr = (v) => (Array.isArray(v) ? v : []);
 
+// Output parser dengan MODE tertentu
 const byMode = (mode) => rows.find((r) => r?.meta?.parserMode === mode) || null;
 let Dola = byMode('OLA');
 let Dsla = byMode('SLA');
 
-// fallback aman bila parserMode belum ada (kompatibel data lama)
+// Output lama tanpa parserMode
 if (!Dola || !Dsla) {
   const withIncWo = rows.find((r) => arr(r.incOps).length || arr(r.wo).length);
   const withSla = rows.find((r) => arr(r.slaInc).length || arr(r.slaWo).length);
@@ -24,9 +18,9 @@ if (!Dola || !Dsla) {
 }
 
 const gabungLog = [
-  ...(arr(Dola?.meta?.log)),
-  ...(arr(Dsla?.meta?.log)),
-  `Gabung paralel OLA+SLA: input=${rows.length}, slaInc=${arr(Dsla?.slaInc).length}, slaWo=${arr(Dsla?.slaWo).length}`,
+  ...arr(Dola?.meta?.log),
+  ...arr(Dsla?.meta?.log),
+  `Gabung paralel OLA+SLA: input=${rows.length}, slaInc=${arr(Dsla?.slaInc).length}, slaWo=${arr(Dsla?.slaWo).length}, olaInc=${arr(Dola?.slaInc).length}, olaWo=${arr(Dola?.slaWo).length}`,
 ];
 
 return [
@@ -37,6 +31,7 @@ return [
         ...(Dola.meta || Dsla.meta || {}),
         log: gabungLog,
         modeParser: 'PARALEL_OLA_SLA',
+        fileInput: [...arr(Dola?.meta?.fileInput), ...arr(Dsla?.meta?.fileInput)],
         slaSourceMode: Dsla?.meta?.slaSourceMode || Dola?.meta?.slaSourceMode,
       },
       incOps: arr(Dola.incOps),
@@ -44,7 +39,11 @@ return [
       wo: arr(Dola.wo),
       slaInc: arr(Dsla.slaInc),
       slaWo: arr(Dsla.slaWo),
+      // Baris file OLA_Incident / OLA_Work_Order
+      olaInc: arr(Dola.slaInc),
+      olaWo: arr(Dola.slaWo),
       problem: arr(Dola.problem),
+      survey: arr(Dola.survey),
     },
   },
 ];

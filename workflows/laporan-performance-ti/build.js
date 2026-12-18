@@ -1,19 +1,12 @@
-// Menyusun file workflow n8n dari file-file di src/.
-// Pemakaian: node build.js           -> menulis laporan-performance-ti.workflow.json
-//            node build.js --check   -> hanya cek JSON sudah sinkron dengan src/ (untuk CI)
-//
-//   src/baca-excel.js                -> node "Baca Excel BMC"
-//   src/lib/helpers.js + src/babN-*  -> node "Bab N - ..." (helper disisipkan di atas)
-//   src/rakit-word.js                -> node "Rakit Word"
+// Menyusun laporan-performance-ti.workflow.json dari src/ (node build.js [--check]).
 const fs = require('fs');
 const path = require('path');
 
+// Isi file di src/
 const src = (f) => fs.readFileSync(path.join(__dirname, 'src', f), 'utf8');
 const helpers = src('lib/helpers.js');
 
-// Urutan & nama node Bab. Nama harus sama dengan daftar NODE_BAB di src/rakit-word.js.
-// `file`  = satu file sumber
-// `files` = gabungan beberapa file (dipakai untuk Bab 2 per sub-bab)
+// Node Bab dan file sumbernya; nama harus sama dengan NODE_BAB di src/rakit-word.js
 const SEMUA_BAB = [
   {
     nama: 'Bab 1 - Executive Summary',
@@ -93,14 +86,17 @@ const SEMUA_BAB = [
   },
 ];
 
-// Fokus sementara: generate dokumen hanya Bab 1 & Bab 2.
-// Untuk aktifkan semua bab lagi, ganti jadi: const BAB = SEMUA_BAB;
-const BAB = SEMUA_BAB.slice(0, 2);
+// Nomor bab yang dibuat di laporan
+const BAB_AKTIF = [1, 2];
+const BAB = SEMUA_BAB.filter((_, i) => BAB_AKTIF.includes(i + 1));
 
+// Kode satu node Bab (gabungan file-filenya)
 const kodeBab = (b) => (b.files ? b.files.map(src).join('\n\n') : src(b.file));
 
 let uid = 0;
+// ID node yang tetap antar-build
 const id = () => `b1f1e3a0-${String(++uid).padStart(4, '0')}-4c1a-9d01-${String(uid).padStart(12, '0')}`;
+// Node Code dan node Merge
 const code = (name, jsCode, position) => ({
   id: id(),
   name,
@@ -109,6 +105,9 @@ const code = (name, jsCode, position) => ({
   position,
   parameters: { mode: 'runOnceForAllItems', language: 'javaScript', jsCode },
 });
+
+// Retry untuk node yang mengakses folder SMB/NAS
+const RETRY = { retryOnFail: true, maxTries: 3, waitBetweenTries: 5000 };
 
 const X0 = 480;
 const DX = 240;
@@ -130,7 +129,7 @@ const nodes = [
     position: [0, 220],
     parameters: {},
   },
-  // Tanggal 1 setiap bulan pukul 06:00 WIB -> laporan bulan sebelumnya (lihat src/baca-excel.js)
+  // Tanggal 1 setiap bulan pukul 06:00 WIB
   {
     id: id(),
     name: 'Jadwal Bulanan',
@@ -145,10 +144,11 @@ const nodes = [
     type: 'n8n-nodes-base.readWriteFile',
     typeVersion: 1,
     position: [220, 220],
+    ...RETRY,
     parameters: {
       operation: 'read',
       fileSelector:
-        '/files/report-bmc/Automation/{OLA_Incident,OLA_Work_Order,SLA_Incident,SLA_Work_Order,Survey_Request}.xlsx',
+        '/files/report-bmc/Automation/{OLA_Incident,OLA_Work_Order,SLA_Incident,SLA_Work_Order,Survey_Request,Problem_Management}.xlsx',
       options: {},
     },
   },
@@ -166,6 +166,7 @@ nodes.push({
   type: 'n8n-nodes-base.readWriteFile',
   typeVersion: 1,
   position: [xAkhir, 0],
+  ...RETRY,
   parameters: {
     operation: 'write',
     fileName: '=/files/laporan-ti/output/{{ $json.fileName }}',
@@ -173,7 +174,23 @@ nodes.push({
     options: {},
   },
 });
+nodes.push(code('Catat Audit', src('catat-audit.js'), [xAkhir + DX, 0]));
+nodes.push({
+  id: id(),
+  name: 'Tulis Log Audit',
+  type: 'n8n-nodes-base.readWriteFile',
+  typeVersion: 1,
+  position: [xAkhir + DX * 2, 0],
+  ...RETRY,
+  parameters: {
+    operation: 'write',
+    fileName: '/files/audit/laporan-ti.jsonl',
+    dataPropertyName: 'data',
+    options: { append: true },
+  },
+});
 
+// Koneksi ke node lain
 const link = (to, index = 0) => ({ node: to, type: 'main', index });
 const rantai = ['Gabung SLA OLA', ...BAB.map((b) => b.nama), 'Rakit Word'];
 const connections = {
@@ -184,6 +201,8 @@ const connections = {
   'Baca SLA BMC': { main: [[link('Sinkron OLA SLA', 1)]] },
   'Sinkron OLA SLA': { main: [[link('Gabung SLA OLA')]] },
   'Rakit Word': { main: [[link('Simpan ke Folder Output')]] },
+  'Simpan ke Folder Output': { main: [[link('Catat Audit')]] },
+  'Catat Audit': { main: [[link('Tulis Log Audit')]] },
 };
 for (let i = 0; i < rantai.length - 1; i++) connections[rantai[i]] = { main: [[link(rantai[i + 1])]] };
 
@@ -207,15 +226,23 @@ const workflow = {
   name: 'Laporan Performance Layanan TI (Excel BMC → Word)',
   nodes,
   connections,
-  settings: { executionOrder: 'v1', timezone: 'Asia/Jakarta' },
+  settings: {
+    executionOrder: 'v1',
+    timezone: 'Asia/Jakarta',
+    errorWorkflow: 'PenangananError1',
+    saveDataErrorExecution: 'all',
+    saveDataSuccessExecution: 'all',
+    saveManualExecutions: true,
+    callerPolicy: 'workflowsFromSameOwner',
+    executionTimeout: 1800,
+  },
   pinData: {},
   active: false,
 };
 const out = path.join(__dirname, 'laporan-performance-ti.workflow.json');
 const isi = JSON.stringify(workflow, null, 2);
 
-// --check: hanya bandingkan, tidak menulis. Gagal (exit 1) bila JSON yang ter-commit
-// tidak sama dengan hasil build dari src/ (artinya lupa menjalankan `node build.js`).
+// --check: gagal bila JSON belum sinkron dengan src/
 if (process.argv.includes('--check')) {
   const lama = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '';
   if (lama !== isi) {

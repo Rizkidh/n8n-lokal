@@ -8,6 +8,8 @@ backups/*
 !backups/.gitkeep
 local-files/*
 !local-files/.gitkeep
+logs/*
+!logs/.gitkeep
 
 # OS / editor
 .DS_Store
@@ -18,3 +20,6 @@ Thumbs.db
 
 # Salinan secret lokal
 secrets/
+
+# Dependency (pasang dengan: cd workflows && npm ci)
+node_modules/

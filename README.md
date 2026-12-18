@@ -24,7 +24,7 @@ Stack n8n self-hosted untuk development lokal dengan arsitektur yang sama sepert
 | `n8n`        | `n8nio/n8n`        | Editor UI, REST API, menerima webhook & trigger, migrasi DB    |
 | `n8n-worker` | `n8nio/n8n`        | Mengeksekusi workflow dari antrian Redis                       |
 | `n8n-runner` | `n8n-runners-kustom` | Sidecar worker; menjalankan Code node di proses terisolasi. Di-build dari `n8nio/runners` + library tambahan (lihat [Library tambahan untuk Code node](#library-tambahan-untuk-code-node)) |
-| `postgres`   | `postgres:16`      | Database (user aplikasi non-superuser)                         |
+| `postgres`   | `postgres:17`      | Database (user aplikasi non-superuser)                         |
 | `redis`      | `redis:7.4`        | Antrian (BullMQ), AOF persistence, `noeviction`                |
 | `caddy`      | `caddy:2`          | Reverse proxy HTTPS + security headers (opsional)              |
 
@@ -39,9 +39,11 @@ Stack n8n self-hosted untuk development lokal dengan arsitektur yang sama sepert
 - **Task runner external**: kode user di Code node tidak jalan di proses n8n.
 - **Healthcheck & startup ordering**: worker menunggu main selesai migrasi DB.
 - **Resource limit** CPU/memori per container, **log rotation** (10 MB × 5).
-- **Retensi data eksekusi** (default 14 hari / 50.000 eksekusi) agar DB tidak membengkak.
-- **Telemetri dimatikan**, akses env var dari node diblokir, akses file dibatasi ke `/files`.
+- **Audit trail**: log n8n ke file (`logs/`), semua eksekusi disimpan 90 hari, log audit JSONL per laporan dan per error (lihat [Audit & logging](#audit--logging)).
+- **Error Workflow** terpusat (`Penanganan Error (Audit)`) untuk semua workflow, retry otomatis pada node yang mengakses NAS.
+- **Telemetri dimatikan**, Public API, community package dan template online dimatikan, akses env var dari node diblokir, akses file dibatasi ke `/files`.
 - **Backup/restore** terskrip (DB dump + export workflow & credential terenkripsi).
+- **Workflow sebagai kode** di `workflows/` dengan tes otomatis (`cd workflows && npm ci && npm run verify`).
 
 ## Prasyarat
 
@@ -81,6 +83,21 @@ docker compose down -v                 # HAPUS SEMUA DATA (hati-hati!)
 ```
 
 Metrics Prometheus tersedia di <http://localhost:5678/metrics>.
+
+## Audit & logging
+
+| Jejak | Lokasi | Isi |
+|---|---|---|
+| Log aplikasi n8n | `logs/n8n-main.log`, `logs/n8n-worker.log` (rotasi 50 MB × 30) | Start/stop, migrasi, eksekusi, error |
+| Riwayat eksekusi | Database n8n (menu *Executions*), 90 hari | Input/output setiap node, sukses maupun gagal |
+| Audit laporan | `local-files/audit/laporan-ti.jsonl` | Per laporan: waktu, ID eksekusi, pemicu, periode, file input (ukuran + SHA-256 + sheet yang tidak dibaca), jumlah baris, file output (SHA-256) |
+| Audit error | `local-files/audit/error.jsonl` | Per eksekusi gagal: workflow, ID eksekusi, node terakhir, pesan error |
+| Log PostgreSQL | `docker compose logs postgres` | Koneksi, diskoneksi, perubahan skema (DDL) |
+| Log container | `docker compose logs <service>` (rotasi 10 MB × 5) | stdout semua service |
+
+Setiap baris file `.jsonl` adalah satu objek JSON. Hash SHA-256 dipakai untuk membuktikan file input/output yang dipakai sebuah laporan tidak berubah sesudahnya. Salin folder `logs/` dan `local-files/audit/` ke penyimpanan arsip/SIEM sesuai kebijakan retensi.
+
+Pemeriksaan keamanan bawaan n8n: `docker compose exec n8n n8n audit`.
 
 ## Mode HTTPS (Caddy)
 
@@ -189,6 +206,8 @@ Keterangan:
 
 Untuk lingkungan corporate, uji upgrade di environment ini dulu sebelum promosi ke staging/production.
 
+**Upgrade versi mayor PostgreSQL** (mis. 16 → 17) tidak bisa memakai volume data lama. Langkahnya: backup, ubah `POSTGRES_VERSION`, ganti nama volume data di `docker-compose.yml` (volume lama tetap disimpan untuk rollback), `docker compose up -d --wait postgres`, restore dump dengan `pg_restore --no-owner --role=<POSTGRES_NON_ROOT_USER>`, lalu `docker compose up -d`. Hapus volume lama (`docker volume rm n8n_postgres_data`) setelah semuanya terverifikasi.
+
 ## Struktur project
 
 ```
@@ -201,7 +220,10 @@ Untuk lingkungan corporate, uji upgrade di environment ini dulu sebelum promosi 
 │   ├── postgres/init-data.sh # buat user DB non-root saat init pertama
 │   └── runners/Dockerfile    # image runner + library tambahan untuk Code node
 ├── scripts/                  # init, backup, restore (.ps1 & .sh)
+├── workflows/                # workflow sebagai kode + tes (lihat workflows/laporan-performance-ti/README.md)
 ├── local-files/              # di-mount ke /files (satu-satunya folder yang bisa diakses node file)
+│   └── audit/                # log audit JSONL (TIDAK di-commit)
+├── logs/                     # log aplikasi n8n (TIDAK di-commit)
 └── backups/                  # output backup (TIDAK di-commit)
 ```
 
@@ -228,5 +250,3 @@ Stack ini sudah mengikuti pola production. Saat deploy ke server/korporat, tamba
 | Permission denied di `/files` (Linux) | `sudo chown -R 1000:1000 local-files` |
 | Code node timeout / tidak jalan | Cek `docker compose logs n8n-runner`; token runner harus sama dengan worker. |
 | Code node: `Cannot find module` / `not allowed` | Library belum ada di image runner atau belum masuk `IZINKAN` di `config/runners/Dockerfile`; build ulang runner. |
-#   n 8 n - l o k a l  
- 

@@ -1,8 +1,5 @@
 h2('Pencapaian SLA');
-// Realisasi yang bisa dihitung (rumus di SPESIFIKASI.md):
-//   3.1.1   Jaringan / Intranet / Internet = rata-rata (1 − durasi/43200) × 100 per jenis layanan
-//   3.1.2.2 End Point Security = Total Aset Sentinel / Total Aset BMC × 100% (isian form)
-//   3.1.3   Response & Recovery = event SOC closed/resolved ÷ total event SOC
+// Tabel target dan realisasi SLA (rumus di SPESIFIKASI.md)
 for (const [judul, items2] of SLA_OPS) {
   h3(judul);
   const real = items2.map(([n]) => REALISASI[n] ?? null);
@@ -25,12 +22,4 @@ for (const [judul, items2] of SLA_OPS) {
     items2.map(([n, p], i) => [n, fmtPct(p), real[i] === null ? '' : fmtPct(real[i])]),
     { widths: [4, 1.5, 1.5], ada: real.some((v) => v !== null) },
   );
-  if (judul.includes('Jaringan'))
-    sumberData(
-      `${insidenJaringan.length} gangguan dari ${CONFIG.layananJaringan.length} jenis layanan jaringan DC (rincian di Data Dukung). SLA layanan = (1 − durasi/${fmtNum(CONFIG.menitSebulan)}) × 100; availability = rata-rata SLA layanan.`,
-    );
-  if (judul.includes('End Point') && slaEndPoint === null)
-    sumberData(
-      'isi "Total Aset Sentinel" dan "Total Aset BMC Kantor Pusat" pada form untuk menghitung SLA End Point Security.',
-    );
 }

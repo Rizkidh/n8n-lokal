@@ -7,10 +7,7 @@
       "name": "Jalankan Manual",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [
-        0,
-        200
-      ],
+      "position": [0, 200],
       "parameters": {}
     },
     {
@@ -18,25 +15,22 @@
       "name": "Baca Semua Excel dari SMB",
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1,
-      "position": [
-        240,
-        200
-      ],
+      "position": [240, 200],
       "parameters": {
         "operation": "read",
-        "fileSelector": "/files/report-bmc/Automation/**/*.xlsx",
+        "fileSelector": "/files/report-bmc/Automation/*.xlsx",
         "options": {}
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "id": "smb-0003-perfile",
       "name": "Metadata Per File",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        500,
-        200
-      ],
+      "position": [500, 200],
       "parameters": {
         "mode": "runOnceForEachItem",
         "language": "javaScript",
@@ -48,10 +42,7 @@
       "name": "Ringkas Total",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        760,
-        200
-      ],
+      "position": [760, 200],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
@@ -63,10 +54,7 @@
       "name": "Catatan",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        220,
-        -40
-      ],
+      "position": [220, -40],
       "parameters": {
         "width": 720,
         "height": 180,
@@ -111,7 +99,12 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "timezone": "Asia/Jakarta"
+    "timezone": "Asia/Jakarta",
+    "errorWorkflow": "PenangananError1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
   },
   "pinData": {},
   "active": false

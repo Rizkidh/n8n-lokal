@@ -1,6 +1,4 @@
-// Tes struktur untuk SEMUA workflow di workflows/<nama>/*.workflow.json.
-// Tujuannya menangkap kesalahan sebelum deploy: JSON rusak, koneksi ke node yang tidak ada,
-// credential ikut ter-commit, atau Code node memakai library yang tidak ada di image runner.
+// Tes struktur semua workflow: JSON, koneksi, credential dan library Code node.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -24,8 +22,11 @@ const izinkan = (dockerfile.match(/^ARG IZINKAN=(.+)$/m)?.[1] || '')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
-// Modul bawaan Node yang boleh di Code node tanpa didaftarkan (n8n mengizinkan via NODE_FUNCTION_ALLOW_BUILTIN).
+// Modul bawaan Node yang diizinkan di Code node
 const BUILTIN_DIIZINKAN = ['crypto'];
+
+// ID semua workflow di repo (untuk cek Error Workflow)
+const idWorkflow = new Set(workflowFiles.map((f) => JSON.parse(fs.readFileSync(f, 'utf8')).id));
 
 test('ada minimal satu workflow', () => {
   assert.ok(workflowFiles.length > 0, 'Tidak ditemukan *.workflow.json');
@@ -36,8 +37,15 @@ for (const file of workflowFiles) {
   const wf = JSON.parse(fs.readFileSync(file, 'utf8'));
   const nama = new Set(wf.nodes.map((n) => n.name));
 
+  test(`${rel}: memakai Error Workflow dan menyimpan data eksekusi untuk audit`, () => {
+    const s = wf.settings || {};
+    if (wf.nodes.some((n) => n.type === 'n8n-nodes-base.errorTrigger')) return;
+    assert.ok(idWorkflow.has(s.errorWorkflow), `settings.errorWorkflow "${s.errorWorkflow}" tidak ada di repo`);
+    assert.equal(s.saveDataErrorExecution, 'all');
+    assert.equal(s.saveDataSuccessExecution, 'all');
+  });
+
   test(`${rel}: punya id tetap dan nama`, () => {
-    // ID tetap wajib agar import ulang MENIMPA workflow yang sama, bukan membuat duplikat.
     assert.match(wf.id || '', /^[A-Za-z0-9]{8,}$/, 'Field "id" wajib diisi (alfanumerik, min. 8 karakter)');
     assert.ok(wf.name, 'Field "name" wajib diisi');
   });
@@ -54,7 +62,6 @@ for (const file of workflowFiles) {
   });
 
   test(`${rel}: tidak membawa credential`, () => {
-    // Credential dibuat di masing-masing environment (dev/staging/prod), bukan dari repo.
     for (const n of wf.nodes) assert.ok(!n.credentials, `Node "${n.name}" berisi credentials`);
   });
 
@@ -73,7 +80,6 @@ for (const file of workflowFiles) {
 }
 
 test('versi library di package.json sama dengan yang dipasang di image runner', () => {
-  // Tes lokal/CI harus memakai versi library yang sama dengan production.
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const pnpmAdd = dockerfile.match(/pnpm add ([^\n]+)/)?.[1] || '';
   const diImage = Object.fromEntries(

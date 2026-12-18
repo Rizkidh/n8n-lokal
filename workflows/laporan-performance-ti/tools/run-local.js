@@ -1,10 +1,4 @@
-// Menjalankan rantai Code node dari laporan-performance-ti.workflow.json secara lokal
-// (tanpa n8n) untuk menguji perubahan sebelum diimpor.
-//
-// Persiapan (sekali):  cd workflows && npm ci
-// Pemakaian:           node tools/run-local.js <output.docx> <file1.xlsx> [file2.xlsx ...]
-// Simulasi jadwal:     TRIGGER_DATE=2026-12-01 node tools/run-local.js ...   (-> laporan bulan sebelumnya)
-// (Cara lama dengan DEPS=<folder-deps> tetap didukung.)
+// Membuat laporan secara lokal: [TRIGGER_DATE=YYYY-MM-DD] node tools/run-local.js <output.docx> <file.xlsx...>
 const fs = require('fs');
 const { jalankanRantai } = require('./jalankan-rantai');
 

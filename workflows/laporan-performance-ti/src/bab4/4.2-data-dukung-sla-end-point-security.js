@@ -1,5 +1,5 @@
 h2('Data Dukung SLA End Point Security');
-// Rumus 3.1.2.2: SLA = Total Aset Sentinel / Total Aset BMC × 100% (site Kantor Pusat)
+// SLA = aset Sentinel / aset BMC x 100%
 if (slaEndPoint !== null) {
   const pros = (MANUAL.asetSentinel / MANUAL.asetBmc) * 100;
   table(
