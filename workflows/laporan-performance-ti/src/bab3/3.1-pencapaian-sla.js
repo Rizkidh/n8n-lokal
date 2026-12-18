@@ -1,8 +1,5 @@
 h2('Pencapaian SLA');
-// Realisasi yang bisa dihitung (rumus di SPESIFIKASI.md):
-//   3.1.1   Jaringan / Intranet / Internet = rata-rata (1 − durasi/43200) × 100 per jenis layanan
-//   3.1.2.2 End Point Security = Total Aset Sentinel / Total Aset BMC × 100% (isian form)
-//   3.1.3   Response & Recovery = event SOC closed/resolved ÷ total event SOC
+// Tabel target dan realisasi SLA (rumus di SPESIFIKASI.md)
 for (const [judul, items2] of SLA_OPS) {
   h3(judul);
   const real = items2.map(([n]) => REALISASI[n] ?? null);

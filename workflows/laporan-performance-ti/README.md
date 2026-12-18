@@ -46,7 +46,10 @@ Untuk grafik tren (Januari s.d. bulan laporan), masukkan juga export bulan-bulan
 - **Event SOC** = incident dengan `ProCat 2` diawali "Security" dan `OpCat 3` memuat
   "SOC"/"mencurigakan". Event SOC dipisahkan dari statistik incident (seperti
   "Incident tanpa Event SOC" di laporan).
-- **SLA** = Within the Service Target ÷ (Within + Breached) dari kolom `SLM Status`.
+- **SLA** (2.1, 2.4, 2.6, Bab 1, 4.5) = Met ÷ (Met + Missed) dari kolom `MeasurementStatus` file SLA incident/WO,
+  setelah dedup per tiket (Met terakhir; jika tidak ada Met, Missed terakhir). Tiket berstatus
+  `Detached` atau kosong **tidak** masuk rumus %, tetapi tetap dihitung dalam total/jumlah tiket.
+- **OLA** (2.2, 2.5) masih memakai aturan lama: status kosong/selain Missed dihitung Met.
 - **Kategori** = `OpCat 1`; **rincian/top 3** = `OpCat 3`; varian penulisan seperti
   "SD-WAN"/"SDWAN" digabung.
 - **Gangguan Aplikasi** per kolom `Aplikasi`; analisa diambil dari kolom `Penyebab`/`Perbaikan`.
@@ -73,9 +76,10 @@ manual, ubah `sembunyikanTanpaData: false` di blok `CONFIG` pada `src/baca-excel
 ## Struktur node dan file
 
 ```
-[Jalankan Manual] ─┬→ [Baca Excel dari SMB Automation] ─┤
-[Jadwal Bulanan]  ─┘                                     ▼
-[Baca Excel BMC] → [Bab 1] → [Bab 2] → [Bab 3] → [Bab 4] → [Bab 5] → [Rakit Word] → [Simpan]
+[Jalankan Manual] ─┬→ [Baca Excel dari SMB Automation] ─┬→ [Baca OLA BMC] ─┐
+[Jadwal Bulanan]  ─┘                                     └→ [Baca SLA BMC] ─┴→ [Sinkron OLA SLA] → [Gabung SLA OLA]
+                                                                                                    ↓
+[Gabung SLA OLA] → [Bab 1] → [Bab 2] → [Bab 3] → [Bab 4] → [Bab 5] → [Rakit Word] → [Simpan]
 ```
 
 | Node n8n                                    | File sumber                      | Isi                                                          |

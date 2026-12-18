@@ -1,7 +1,4 @@
-// Tes hasil laporan: data dummy dari tools/buat-data-tes.js dijalankan lewat rantai Code node
-// yang sama dengan di n8n, lalu angka di Word dicocokkan dengan KUNCI-JAWABAN.txt.
-//
-// Jalankan dari folder workflows/:  npm test
+// Tes laporan: data dummy (tools/buat-data-tes.js) dibandingkan dengan KUNCI-JAWABAN.txt (npm test).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -11,33 +8,34 @@ const { execFileSync } = require('child_process');
 const JSZip = require('jszip');
 const { jalankanRantai } = require('../tools/jalankan-rantai');
 
-function ambilDedupSlaByIdDariHelpers() {
+// statusSla, slaOf dan dedupSlaById asli dari helpers.js
+function ambilFungsiSlaDariHelpers() {
   const p = path.join(__dirname, '..', 'src', 'lib', 'helpers.js');
   const src = fs.readFileSync(p, 'utf8');
-  const m = src.match(/const dedupSlaById = \(rows\) => \{[\s\S]*?\n\};/);
-  assert.ok(m, 'Fungsi dedupSlaById tidak ditemukan di helpers.js');
-
+  const ambil = (nama) => {
+    const m = src.match(new RegExp(`const ${nama} = \\(r(ows)?\\) => \\{[\\s\\S]*?\\n\\};`));
+    assert.ok(m, `Fungsi ${nama} tidak ditemukan di helpers.js`);
+    return m[0];
+  };
   const mk = new Function(
     'str',
-    'statusSla',
-    `${m[0]}; return dedupSlaById;`,
+    're',
+    'CONFIG',
+    `${ambil('statusSla')}; ${ambil('slaOf')}; ${ambil('dedupSlaById')}; return { statusSla, slaOf, dedupSlaById };`,
   );
-
   const strFn = (v) => (v === null || v === undefined ? '' : String(v)).trim();
-  const statusFn = (r) => {
-    const v = strFn(r.MeasurementStatus);
-    if (!v) return 'met';
-    return /missed/i.test(v) ? 'missed' : 'met';
-  };
-
-  return mk(strFn, statusFn);
+  return mk(strFn, (pola) => new RegExp(pola, 'i'), {
+    kolomStatusSla: ['MeasurementStatus', 'Measurement Status'],
+    polaMissed: 'missed|breach',
+  });
 }
+const ambilDedupSlaByIdDariHelpers = () => ambilFungsiSlaDariHelpers().dedupSlaById;
 
 let DIR;
 let XLSX;
 let KUNCI;
 
-// "2026-11   54   98   49   92,59%   91,84%" -> { '2026-11': { incOps, soc, wo, slaInc, slaSr } }
+// Isi KUNCI-JAWABAN.txt per bulan: { incOps, soc, wo, slaInc, slaSr }
 function bacaKunci(teks) {
   const k = {};
   for (const m of teks.matchAll(/^(\d{4}-\d{2})\s+(\d+)\s+(\d+)\s+(\d+)\s+([\d,]+%)\s+([\d,]+%)/gm)) {
@@ -46,7 +44,7 @@ function bacaKunci(teks) {
   return k;
 }
 
-// Teks dokumen Word, satu baris per paragraf.
+// Teks dokumen Word, satu baris per paragraf
 async function teksDocx(buf) {
   const zip = await JSZip.loadAsync(buf);
   const xml = await zip.file('word/document.xml').async('string');
@@ -71,7 +69,7 @@ after(() => {
   if (DIR) fs.rmSync(DIR, { recursive: true, force: true });
 });
 
-// Cek kalimat ringkasan eksekutif (Bab 1) berisi angka yang sama dengan kunci jawaban.
+// Angka di ringkasan Bab 1 sama dengan kunci jawaban
 function cekAngka(teks, k) {
   assert.ok(
     teks.includes(`SLA Service Request ${k.slaSr} dan SLA Incident ${k.slaInc}`),
@@ -148,21 +146,73 @@ test('dedup SLA per ID: jumlah tepat, pilih Met terakhir atau Missed terakhir', 
   ];
 
   const out = dedup(rows);
-
-  // jumlah harus tepat = jumlah ID valid unik
   assert.equal(out.length, 3, `Jumlah dedup salah, dapat ${out.length}, harus 3`);
 
   const byId = Object.fromEntries(out.map((r) => [r._id, r]));
-
-  // INC-1: met + met -> met terbaru
   assert.equal(byId['INC-1'].MeasurementStatus, 'Met');
   assert.equal(byId['INC-1'].seq, 2);
-
-  // INC-2: missed + met -> met (terbaru met)
   assert.equal(byId['INC-2'].MeasurementStatus, 'Met');
   assert.equal(byId['INC-2'].seq, 2);
-
-  // INC-3: missed + missed -> missed terbaru
   assert.equal(byId['INC-3'].MeasurementStatus, 'Missed');
   assert.equal(byId['INC-3'].seq, 2);
+});
+
+test('SLA: Detached & kosong tidak masuk % SLA, tetap masuk total tiket', () => {
+  const { slaOf, dedupSlaById } = ambilFungsiSlaDariHelpers();
+  const rows = [
+    { _id: 'A', MeasurementStatus: 'Met' },
+    { _id: 'B', MeasurementStatus: 'Missed', seq: 1 },
+    { _id: 'B', MeasurementStatus: 'Detached', seq: 2 },
+    { _id: 'C', MeasurementStatus: 'Detached', seq: 1 },
+    { _id: 'C', MeasurementStatus: 'Met', seq: 2 },
+    { _id: 'D', MeasurementStatus: 'Detached' },
+    { _id: 'E', MeasurementStatus: '' },
+    { _id: 'F' },
+  ];
+  const out = dedupSlaById(rows);
+  assert.equal(out.length, 6);
+  const byId = Object.fromEntries(out.map((r) => [r._id, r]));
+  assert.equal(byId.B.MeasurementStatus, 'Missed');
+  assert.equal(byId.C.MeasurementStatus, 'Met');
+
+  const s = slaOf(out);
+  assert.deepEqual({ ...s, pct: Math.round(s.pct * 100) / 100 }, { pct: 66.67, met: 2, miss: 1, lain: 3, total: 6 });
+  assert.equal(slaOf([{ MeasurementStatus: 'Detached' }]).pct, null);
+  assert.equal(slaOf([]), null);
+});
+
+test('OLA 2.2.1: dedup per Duplicate Check, Met mengalahkan Missed, %OLA = Met/(Met+Missed)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'helpers.js'), 'utf8');
+  const ambil = (re, nama) => {
+    const m = src.match(re);
+    assert.ok(m, `${nama} tidak ditemukan di helpers.js`);
+    return m[0];
+  };
+  const kode = [
+    ambil(/const statusOlaFile = \(r\) => \{[\s\S]*?\n\};/, 'statusOlaFile'),
+    ambil(/const kunciDuplicateCheck = .*;/, 'kunciDuplicateCheck'),
+    ambil(/const olaDuplicateCheckOf = \(rows\) => \{[\s\S]*?\n\};/, 'olaDuplicateCheckOf'),
+  ].join('\n');
+  const olaDuplicateCheckOf = new Function('str', 're', 'CONFIG', `${kode}; return olaDuplicateCheckOf;`)(
+    (v) => (v === null || v === undefined ? '' : String(v)).trim(),
+    (pola) => new RegExp(pola, 'i'),
+    { kolomStatusSla: ['MeasurementStatus', 'Measurement Status'], polaMissed: 'missed|breach' },
+  );
+
+  const rows = [
+    { 'Duplicate Check': 'INC1 SVT-A', MeasurementStatus: 'Missed' },
+    { 'Duplicate Check': 'INC1 SVT-A', MeasurementStatus: 'Met' },
+    { 'Duplicate Check': 'INC2 SVT-A', MeasurementStatus: 'Met' },
+    { 'Duplicate Check': 'INC2 SVT-A', MeasurementStatus: 'Met' },
+    { 'Duplicate Check': 'INC3 SVT-A', MeasurementStatus: 'Missed' },
+    { 'Duplicate Check': 'INC3 SVT-A', MeasurementStatus: 'Missed' },
+    { 'Duplicate Check': 'INC3 SVT-B', MeasurementStatus: 'Met' },
+    { 'Duplicate Check': 'INC4 SVT-A', MeasurementStatus: 'Detached' },
+    { _id: 'INC5', SVTTitle: 'SVT-A', MeasurementStatus: 'Met' },
+    { _id: 'INC5', SVTTitle: 'SVT-A', MeasurementStatus: 'Missed' },
+  ];
+  const s = olaDuplicateCheckOf(rows);
+  assert.deepEqual({ ...s, pct: Math.round(s.pct * 100) / 100 }, { pct: 80, met: 4, miss: 1 });
+  assert.equal(olaDuplicateCheckOf([{ 'Duplicate Check': 'X', MeasurementStatus: 'Detached' }]), null);
+  assert.equal(olaDuplicateCheckOf([]), null);
 });

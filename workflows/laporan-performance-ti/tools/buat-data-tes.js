@@ -1,18 +1,11 @@
-// Membuat Excel DUMMY berformat export BMC untuk menguji laporan bulanan.
-// Data acak tetapi deterministik (seed tetap), rentang Nov 2025 s.d. 1 Des 2026, sehingga bisa
-// menguji: filter bulan dari tanggal trigger, pergantian tahun (tabel 3 bulan Januari),
-// data sesudah bulan laporan (1 Des), tiket ganda antar-file, dan event SOC di file SLA.
-//
-// Persiapan (sekali):  cd workflows && npm ci
-// Pemakaian:           node tools/buat-data-tes.js [folder-output]
-//                      (default: local-files/laporan-ti/tes/)
+// Membuat Excel dummy berformat export BMC untuk tes: node tools/buat-data-tes.js [folder-output]
 const fs = require('fs');
 const path = require('path');
 
 const JSZip = process.env.DEPS ? require(path.join(process.env.DEPS, 'node_modules', 'jszip')) : require('jszip');
 const OUT = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', '..', 'local-files', 'laporan-ti', 'tes'));
 
-// ---- acak deterministik -------------------------------------------------------
+// ---- 1. Angka acak dengan seed tetap ----
 let seed = 20261201;
 const rnd = () => {
   seed |= 0;
@@ -21,6 +14,7 @@ const rnd = () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+// Elemen acak, bilangan bulat acak a..b, dan pilihan acak berbobot
 const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
 const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const weighted = (pairs) => {
@@ -31,14 +25,17 @@ const weighted = (pairs) => {
   return pairs[0][0];
 };
 
-// ---- penulis xlsx minimal (inline string, tanggal sebagai serial Excel) -----------
+// ---- 2. Penulis xlsx ----
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// Indeks kolom ke huruf Excel
 const colName = (i) => {
   let s = '';
   for (i++; i; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s;
   return s;
 };
+// Date ke angka seri tanggal Excel
 const serial = (d) => (d.getTime() - Date.UTC(1899, 11, 30)) / 86400000;
+// XML satu sheet
 function sheetXml(rows) {
   const out = rows
     .map(
@@ -56,6 +53,7 @@ function sheetXml(rows) {
     .join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${out}</sheetData></worksheet>`;
 }
+// Menulis file xlsx dengan beberapa sheet
 async function tulisXlsx(file, sheets) {
   const zip = new JSZip();
   const ns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -83,7 +81,7 @@ async function tulisXlsx(file, sheets) {
   fs.writeFileSync(path.join(OUT, file), await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
 }
 
-// ---- master data (mengikuti nilai di export BMC asli) ------------------------------
+// ---- 3. Master data (nilai dari export BMC asli) ----
 const MONTH_EN = [
   'January',
   'February',
@@ -234,7 +232,7 @@ const GRUP = {
   tier3: 'Vendor Principal',
 };
 
-// ---- generator -------------------------------------------------------------------
+// ---- 4. Tiket per bulan ----
 const BULAN = [];
 for (let k = 2025 * 12 + 10; k <= 2026 * 12 + 11; k++) BULAN.push({ y: Math.floor(k / 12), m: (k % 12) + 1 });
 const inc = [];
@@ -243,6 +241,7 @@ const ringkas = {};
 let noInc = 400000;
 let noWo = 220000;
 
+// Tanggal acak dalam bulan (atau tanggal 1 dini hari)
 const tglAcak = (y, m, hanyaTgl1) =>
   new Date(
     Date.UTC(
@@ -254,7 +253,9 @@ const tglAcak = (y, m, hanyaTgl1) =>
       int(0, 59),
     ),
   );
+// Date ditambah n menit
 const tambahMenit = (d, n) => new Date(d.getTime() + n * 60000);
+// Kolom umum setiap tiket
 const dasar = (y, m, d) => ({
   Year: String(y),
   Month: String(m),
@@ -263,10 +264,10 @@ const dasar = (y, m, d) => ({
 });
 
 BULAN.forEach(({ y, m }, idx) => {
-  const sebagian = y === 2026 && m === 12; // hanya 1 Desember dini hari (export diambil tgl 1)
+  const sebagian = y === 2026 && m === 12;
   const key = `${y}-${String(m).padStart(2, '0')}`;
   const r = (ringkas[key] = { incOps: 0, soc: 0, wo: 0, im: 0, ix: 0, wm: 0, wx: 0 });
-  const pBreach = 0.08 + (0.12 * (1 + Math.sin(idx / 2))) / 2; // SLA naik-turun antar bulan
+  const pBreach = 0.08 + (0.12 * (1 + Math.sin(idx / 2))) / 2;
   const nOps = sebagian ? 4 : 30 + idx * 2;
   const nSoc = sebagian ? 6 : 50 + idx * 4;
   const nWo = sebagian ? 3 : 25 + idx * 2;
@@ -411,7 +412,7 @@ BULAN.forEach(({ y, m }, idx) => {
   }
 });
 
-// ---- susun sheet ------------------------------------------------------------------
+// ---- 5. Isi sheet dan tulis file ----
 const H_INC = [
   'No. Incident',
   'Year',
@@ -485,7 +486,9 @@ const H_SLA_WO = [
   'Site Group',
 ];
 const H_PROB = ['Problem ID', 'Submit Date', 'Status', 'Summary', 'Area Problem', 'Kategori RCA'];
+// Baris sheet: header lalu nilai per kolom
 const ke = (h, rows) => [h, ...rows.map((o) => h.map((k) => o[k] ?? ''))];
+// Grup penanggung jawab tiket
 const grupSla = (o) =>
   o._tier === 'tier1'
     ? GRUP.tier1
@@ -494,9 +497,10 @@ const grupSla = (o) =>
       : o._tier === 'daerah'
         ? GRUP.daerah(o['Site Group'])
         : GRUP.tier3;
+// MeasurementStatus dari SLM Status
 const metMiss = (o) => (/breach/i.test(o['SLM Status']) ? 'Missed' : 'Met');
 
-// File SLA: setiap tiket non-SOC 1 baris + sebagian event SOC (harus DIABAIKAN oleh workflow)
+// Baris file SLA (termasuk sebagian event SOC yang harus diabaikan)
 const slaInc = inc
   .filter((o) => !o._soc || rnd() < 0.05)
   .map((o) => ({
@@ -512,7 +516,7 @@ const slaWo = wo.map((o) => ({
   'Assigned Group': grupSla(o),
 }));
 
-// Problem: 3–8 per bulan, gabungan file Closed & Open
+// Tiket problem 3-8 per bulan
 const prob = [];
 let noProb = 1000;
 BULAN.filter((b) => !(b.y === 2026 && b.m === 12)).forEach(({ y, m }) => {
@@ -530,7 +534,6 @@ BULAN.filter((b) => !(b.y === 2026 && b.m === 12)).forEach(({ y, m }) => {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  // Incident kumulatif: 2 baris judul di atas header (seperti "Report BMC.xlsx")
   await tulisXlsx('report incident (kumulatif).xlsx', [
     { name: 'Incident All', rows: [['Incident'], ['Incident by Data Tes'], ...ke(H_INC, inc)] },
   ]);
@@ -555,7 +558,7 @@ BULAN.filter((b) => !(b.y === 2026 && b.m === 12)).forEach(({ y, m }) => {
       ),
     },
   ]);
-  // Export ulang November: 25 tiket yang SAMA dengan file kumulatif -> tidak boleh terhitung dua kali
+  // Export ulang November dengan tiket yang sama (tidak boleh terhitung dua kali)
   const dupNov = inc.filter((o) => o.Year === '2026' && o.Month === '11').slice(0, 25);
   await tulisXlsx('report incident Nov 2026 (export ulang - duplikat).xlsx', [
     { name: 'Incident All', rows: ke(H_INC, dupNov) },

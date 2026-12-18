@@ -1,5 +1,5 @@
 h2('Problem Management');
-// Rumus 2.7: gabungan report "Problem All - Closed" & "Problem All - Open" (Smart Reporting)
+// Sumber: Problem_Management.xlsx
 h3('Jumlah Tiket Problem');
 if (PROB.length) {
   const selesai = PROB.filter(probSelesai).length;
@@ -38,7 +38,7 @@ h3('Area Problem');
 if (PROB.length && KOLOM_PROB.area)
   table(
     ['Area Problem', 'Jumlah Tiket'],
-    countBy(PROB, (r) => r[KOLOM_PROB.area]).map((x) => [x.label, fmtNum(x.count)]),
+    countBy(PROB_PBI, (r) => r[KOLOM_PROB.area]).map((x) => [x.label, fmtNum(x.count)]),
     { widths: [4, 1.5] },
   );
 else tableKosong(['Area Problem', 'Jumlah Tiket'], [], { widths: [4, 1.5] });
@@ -46,11 +46,11 @@ h3('Kategori RCA');
 if (PROB.length && KOLOM_PROB.rca)
   table(
     ['Kategori RCA', 'Jumlah Tiket'],
-    countBy(PROB, (r) => r[KOLOM_PROB.rca]).map((x) => [x.label, fmtNum(x.count)]),
+    countBy(PROB_PBI, (r) => r[KOLOM_PROB.rca]).map((x) => [x.label, fmtNum(x.count)]),
     { widths: [4, 1.5] },
   );
 else tableKosong(['Kategori RCA', 'Jumlah Tiket'], [], { widths: [4, 1.5] });
 if (PROB.length)
   sumberData(
-    `${fmtNum(PROB.length)} tiket problem; kolom status "${KOLOM_PROB.status || '-'}", area "${KOLOM_PROB.area || '-'}", RCA "${KOLOM_PROB.rca || '-'}".`,
+    `${fmtNum(PROB.length)} tiket problem bulan laporan. 2.7.1: jumlah per kolom "${KOLOM_PROB.status || '-'}" (Open/Closed). 2.7.2 & 2.7.3: pivot baris "${KOLOM_PROB.area || '-'}", nilai Count of ${KOLOM_PROB.pbi || 'tiket'} (${fmtNum(PROB_PBI.length)} tiket).`,
   );

@@ -1,9 +1,4 @@
-// Menjalankan build.js milik setiap workflow di folder workflows/<nama>/.
-//
-//   node scripts/build-all.js          -> build ulang semua *.workflow.json
-//   node scripts/build-all.js --check  -> gagal bila ada JSON yang tidak sinkron dengan src/ (CI)
-//
-// Workflow tanpa build.js (JSON ditulis/di-export langsung) dilewati.
+// Menjalankan build.js setiap workflow di workflows/<nama>/ (node scripts/build-all.js [--check]).
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');

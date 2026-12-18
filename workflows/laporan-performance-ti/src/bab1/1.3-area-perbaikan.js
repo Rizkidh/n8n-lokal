@@ -1,8 +1,8 @@
 h2('Area Perbaikan');
 {
   const ap = [];
-  const dSR = S.slaSR && S.slaSRPrev ? S.slaSR.pct - S.slaSRPrev.pct : null;
-  const dINC = S.slaINC && S.slaINCPrev ? S.slaINC.pct - S.slaINCPrev.pct : null;
+  const dSR = S.slaSR?.pct != null && S.slaSRPrev?.pct != null ? S.slaSR.pct - S.slaSRPrev.pct : null;
+  const dINC = S.slaINC?.pct != null && S.slaINCPrev?.pct != null ? S.slaINC.pct - S.slaINCPrev.pct : null;
   if (dSR !== null || dINC !== null) {
     const t = (d, n) => (d === null ? null : `${n} ${d < 0 ? 'turun' : 'naik'} **${fmtPct(Math.abs(d))}**`);
     ap.push(
@@ -10,7 +10,7 @@ h2('Area Perbaikan');
     );
   }
   const rendah = [...slaKatSR, ...slaKatINC]
-    .filter((x) => x.sla && x.sla.pct < CONFIG.targetSlaItsm)
+    .filter((x) => x.sla && x.sla.pct !== null && x.sla.pct < CONFIG.targetSlaItsm)
     .sort((a, b) => a.sla.pct - b.sla.pct)
     .slice(0, 4);
   if (rendah.length)

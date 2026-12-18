@@ -3,7 +3,7 @@ para(
   `Laporan IT Operation & Security Performance merupakan suatu bentuk monitoring dan evaluasi pengelolaan layanan operasional TI di unit Teknologi Informasi. Penyusunan laporan ini bertujuan untuk mengukur kinerja infrastruktur maupun layanan TI secara operasional. Berikut laporan performance layanan TI bulan ${periode}.`,
 );
 
-// Helper lokal Bab 3
+// Target SLA per layanan (3.1)
 const SLA_OPS = [
   [
     'Pencapaian SLA Jaringan',
@@ -55,6 +55,7 @@ const REALISASI = {
   'Response & Recovery Rate Insiden Siber TI': socSlaPct,
 };
 
+// Sub-bab tren tiket per bulan dan top kategori
 function trenSection(jenis, rowsAll, rowsM, katCur, label) {
   h3(`Tren Tiket ${jenis}`);
   const total = bulanTren.map((p) => rowsAll.filter((r) => inMonth(r, p)).length);
@@ -114,6 +115,7 @@ function trenSection(jenis, rowsAll, rowsM, katCur, label) {
   } else placeholderChart(`Top 5 Tiket ${jenis}`);
 }
 
+// Grafik dan tabel top-N 3 bulan terakhir
 function topTigaBulan(judul, data, chartTitle) {
   if (data.rows.length) {
     image(
@@ -135,6 +137,7 @@ function topTigaBulan(judul, data, chartTitle) {
   }
 }
 
+// Sub-bab top-5 gangguan satu kategori
 function sectionTopSederhana(judul, filterFn, chartTitle, getter = (r) => r['OpCat 3']) {
   h2(judul);
   const d = tigaBulanTop(incOps, filterFn, getter);

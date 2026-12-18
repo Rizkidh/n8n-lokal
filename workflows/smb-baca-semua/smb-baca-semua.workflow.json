@@ -24,7 +24,7 @@
       ],
       "parameters": {
         "operation": "read",
-        "fileSelector": "/files/report-bmc/Automation/**/*.xlsx",
+        "fileSelector": "/files/report-bmc/Automation/*.xlsx",
         "options": {}
       }
     },

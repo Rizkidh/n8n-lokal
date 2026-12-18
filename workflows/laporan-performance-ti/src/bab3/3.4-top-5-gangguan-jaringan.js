@@ -21,7 +21,6 @@ h2(`Top 5 Gangguan Jaringan bulan ${rentang}`);
       ({ nama, top }) =>
         `Lokasi gangguan ${nama} tertinggi pada ${periode} yaitu di ${top[0].label} sebanyak **${fmtNum(top[0].count)}** tiket;`,
     );
-  // Keterangan ditulis sebelum sub-bab lokasi agar tetap ada walau sub-bab lokasi tanpa data dilewati
   keterangan();
   newList();
   if (d.rows.length)

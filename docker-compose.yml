@@ -1,12 +1,3 @@
-# =============================================================================
-# n8n — Enterprise-style local stack (queue mode)
-#
-#   n8n (main/editor + webhooks)  ─┐
-#   n8n-worker  ── n8n-runner      ├──> PostgreSQL (data) + Redis (queue)
-#   caddy (optional, profile=proxy)┘
-#
-# Semua nilai sensitif dibaca dari file .env (lihat .env.example).
-# =============================================================================
 name: n8n
 
 x-logging: &logging
@@ -21,8 +12,7 @@ x-base: &base
   security_opt:
     - no-new-privileges:true
 
-# Environment yang dipakai bersama oleh main & worker. Main dan worker WAJIB
-# memakai N8N_ENCRYPTION_KEY dan database yang sama.
+
 x-n8n-env: &n8n-env
   # --- Database ---
   DB_TYPE: postgresdb
@@ -99,9 +89,6 @@ x-n8n-healthcheck: &n8n-healthcheck
   start_period: 60s
 
 services:
-  # ---------------------------------------------------------------------------
-  # PostgreSQL — penyimpanan workflow, credential (terenkripsi), eksekusi
-  # ---------------------------------------------------------------------------
   postgres:
     <<: *base
     image: postgres:${POSTGRES_VERSION:-16-alpine}
@@ -115,9 +102,6 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./config/postgres/init-data.sh:/docker-entrypoint-initdb.d/init-data.sh:ro
-    # Buka hanya jika perlu akses dari tool lokal (DBeaver, psql, dll).
-    # ports:
-    #   - "127.0.0.1:5432:5432"
     networks:
       - backend
     healthcheck:
@@ -131,10 +115,6 @@ services:
         limits:
           cpus: "1.0"
           memory: 1G
-
-  # ---------------------------------------------------------------------------
-  # Redis — antrian job (BullMQ) untuk queue mode
-  # ---------------------------------------------------------------------------
   redis:
     <<: *base
     image: redis:${REDIS_VERSION:-7.4-alpine}
@@ -162,10 +142,6 @@ services:
         limits:
           cpus: "0.5"
           memory: 512M
-
-  # ---------------------------------------------------------------------------
-  # n8n main — Editor UI, REST API, webhook, scheduler
-  # ---------------------------------------------------------------------------
   n8n:
     <<: *base
     image: n8nio/n8n:${N8N_VERSION:?N8N_VERSION belum di-set}
@@ -176,6 +152,8 @@ services:
     volumes:
       - n8n_data:/home/node/.n8n
       - ./local-files:/files
+      # Share SMB //172.16.9.70/report-bmc (read-only) -> /files/report-bmc
+      - smb_report_bmc:/files/report-bmc:ro
     networks:
       - backend
       - app
@@ -193,11 +171,7 @@ services:
           cpus: "2.0"
           memory: 2G
 
-  # ---------------------------------------------------------------------------
-  # n8n worker — mengeksekusi workflow dari antrian.
-  # Untuk menambah worker, duplikasi blok n8n-worker + n8n-runner
-  # (lihat README bagian "Scaling worker").
-  # ---------------------------------------------------------------------------
+  # n8n worker: mengeksekusi workflow dari antrian (lihat README "Scaling worker")
   n8n-worker:
     <<: *base
     image: n8nio/n8n:${N8N_VERSION}
@@ -206,6 +180,7 @@ services:
       <<: *n8n-worker-env
     volumes:
       - ./local-files:/files
+      - smb_report_bmc:/files/report-bmc:ro
     networks:
       - backend
       - app
@@ -222,10 +197,7 @@ services:
           cpus: "2.0"
           memory: 2G
 
-  # ---------------------------------------------------------------------------
-  # Task runner (sidecar worker) — menjalankan Code node JS/Python terisolasi.
-  # Image kustom = n8nio/runners + library tambahan (config/runners/Dockerfile).
-  # ---------------------------------------------------------------------------
+  # Task runner: menjalankan Code node (image dari config/runners/Dockerfile)
   n8n-runner:
     <<: *base
     image: n8n-runners-kustom:${N8N_VERSION}
@@ -251,9 +223,7 @@ services:
           cpus: "1.0"
           memory: 1G
 
-  # ---------------------------------------------------------------------------
   # Reverse proxy HTTPS (opsional): docker compose --profile proxy up -d
-  # ---------------------------------------------------------------------------
   caddy:
     <<: *base
     image: caddy:${CADDY_VERSION:-2-alpine}
@@ -290,3 +260,10 @@ volumes:
   n8n_data:
   caddy_data:
   caddy_config:
+  # Share NAS BMC via CIFS. Kredensial dari .env (SMB_USERNAME / SMB_PASSWORD).
+  smb_report_bmc:
+    driver: local
+    driver_opts:
+      type: cifs
+      device: "//172.16.9.70/report-bmc"
+      o: "username=${SMB_USERNAME:?SMB_USERNAME belum di-set},password=${SMB_PASSWORD:?SMB_PASSWORD belum di-set},vers=3.0,uid=1000,gid=1000,file_mode=0444,dir_mode=0555,ro"
