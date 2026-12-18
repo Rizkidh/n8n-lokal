@@ -15,9 +15,10 @@ function renderOlaResponseTier1221() {
 // 2.2.2 OLA Resolution Tier 2 - Kantor Pusat
 function renderOlaResolutionTier2Kp222() {
   h3('OLA Resolution Tier 2 - Kantor Pusat');
-  const opsi = { tier: OLA_FILE.tier2, grupKecuali: OLA_FILE.bukanItOperation };
-  const sr = olaFileOf(olaWoFile, { ...opsi, goal: OLA_FILE.goalResolution.wo });
-  const inc = olaFileOf(olaIncFile, { ...opsi, goal: OLA_FILE.goalResolution.inc });
+  const tier = OLA_FILE.tier2;
+  const grup = OLA_FILE.grupKp;
+  const sr = olaFileOf(olaWoFile, { tier, grupHanya: grup.wo, goal: OLA_FILE.goalResolution.wo });
+  const inc = olaFileOf(olaIncFile, { tier, grupHanya: grup.inc, goal: OLA_FILE.goalResolution.inc });
   pieSideBySide({ title: 'OLA TIER 2 KP - SERVICE REQUEST', sla: sr }, { title: 'OLA TIER 2 KP - INCIDENT', sla: inc });
   keterangan();
   para(

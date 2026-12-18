@@ -327,7 +327,10 @@ function chartBar(title, kategori, series, opts = {}) {
       series.forEach((s, si) => {
         const v = s.values[ci];
         if (v === null || v === undefined) return;
-        const col = opts.threshold !== undefined && v >= opts.threshold && series.length === 1 ? '#C00000' : colors[si];
+        const col =
+          opts.threshold !== undefined && v >= opts.threshold && series.length === 1
+            ? '#C00000'
+            : s.colors?.[ci] || colors[si];
         body += `<rect x="${left}" y="${gy + si * bh}" width="${Math.max(0, x(v) - left)}" height="${bh - 1}" fill="${col}"/>`;
         body += `<text x="${x(v) + 4}" y="${gy + si * bh + bh - 2}" font-size="${bh < 9 ? 7.5 : 9.5}" fill="#404040">${esc(fmtV(v))}</text>`;
       });

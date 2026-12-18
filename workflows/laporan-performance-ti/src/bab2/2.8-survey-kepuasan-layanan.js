@@ -31,14 +31,21 @@ function renderHasilSurvey281() {
     return;
   }
   ringkasanSurvey(s);
-  const nilaiAda = [5, 4, 3, 2, 1].filter((n) => s.perNilai[n]);
+  const urutan = [5, 4, 3, 2, 1];
   image(
-    chartPie(
+    chartBar(
       'DISTRIBUSI NILAI SURVEY',
-      nilaiAda.map((n) => ({ label: LABEL_NILAI[n], value: s.perNilai[n], color: WARNA_NILAI[n] })),
-      { donut: true, w: 320 },
+      urutan.map((n) => LABEL_NILAI[n]),
+      [
+        {
+          name: 'Jumlah Respons',
+          values: urutan.map((n) => s.perNilai[n] || 0),
+          colors: urutan.map((n) => WARNA_NILAI[n]),
+        },
+      ],
+      { horizontal: true, w: 560 },
     ),
-    300,
+    560,
   );
   table(
     ['Nilai', 'Jumlah Respons'],

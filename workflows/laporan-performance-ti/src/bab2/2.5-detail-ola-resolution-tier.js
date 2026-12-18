@@ -16,11 +16,13 @@ function tabelOla(judulKolom, wo, inc, labelCadangan) {
 }
 h3('OLA Resolution Tier 2 dan 3 – Kantor Pusat');
 {
-  const opsi = { tier: OLA_FILE.tier23, grupKecuali: OLA_FILE.bukanItOperation };
+  // Satu tabel; grup WO dan Incident memakai daftar masing-masing
+  const tier = OLA_FILE.tier23;
+  const grup = OLA_FILE.grupKp;
   tabelOla(
     'Divisi / Unit',
-    olaFilePerUnit(olaWoFile, { ...opsi, goal: OLA_FILE.goalResolution.wo }),
-    olaFilePerUnit(olaIncFile, { ...opsi, goal: OLA_FILE.goalResolution.inc }),
+    olaFilePerUnit(olaWoFile, { tier, grupHanya: grup.wo, goal: OLA_FILE.goalResolution.wo }),
+    olaFilePerUnit(olaIncFile, { tier, grupHanya: grup.inc, goal: OLA_FILE.goalResolution.inc }),
     [
       'IT Application',
       'IT Asset',

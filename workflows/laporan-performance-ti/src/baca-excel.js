@@ -35,6 +35,12 @@ const CONFIG = {
   // OLA Group yang BUKAN unit IT Operation (IT Application termasuk IT Operation)
   olaBukanItOperation: 'daop|divre|balai ?yasa|lrt|service ?desk|it development',
   olaDaerah: 'daop|divre|balai ?yasa|lrt',
+  // OLA Group Kantor Pusat yang dihitung di 2.2.2 dan 2.5.1, cocok persis; daftar Incident dan
+  // Work Order berbeda (sesuai pivot sheet "OLA Tier 2 KP" / "OLA % KP" di masing-masing file)
+  olaGrupKp: {
+    inc: '^it ?(application|data ?center|database|development|end ?user|network|product passenger|security|soc)$',
+    wo: '^it ?(application|asset|data ?center|database|end ?user support|network|security)$',
+  },
   olaTier3: '^tier ?3$',
   olaTier23: '^tier ?[23]$',
 

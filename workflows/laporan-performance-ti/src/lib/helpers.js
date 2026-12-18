@@ -189,6 +189,10 @@ const OLA_FILE = {
   },
   bukanItOperation: CONFIG.olaBukanItOperation || 'daop|divre|balai ?yasa|lrt|service ?desk|it development',
   daerah: CONFIG.olaDaerah || 'daop|divre|balai ?yasa|lrt',
+  grupKp: CONFIG.olaGrupKp || {
+    inc: '^it ?(application|data ?center|database|development|end ?user|network|product passenger|security|soc)$',
+    wo: '^it ?(application|asset|data ?center|database|end ?user support|network|security)$',
+  },
 };
 
 // Jumlah baris per label, urut terbanyak: [{ key, label, count }]
